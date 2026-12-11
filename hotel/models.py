@@ -149,6 +149,11 @@ class RatePlan(models.Model):
     )
 
     description = models.TextField(blank=True)
+    includes_breakfast = models.BooleanField(
+        "Завтрак включён",
+        default=True,
+        help_text="Если выключено, завтраки в брони по этому тарифу не начисляются автоматически.",
+    )
     is_active = models.BooleanField(default=True)
 
 
@@ -366,13 +371,21 @@ class Booking(models.Model):
     breakfast_count = models.PositiveSmallIntegerField(default=0)
     lunch_count = models.PositiveSmallIntegerField(default=0)
     dinner_count = models.PositiveSmallIntegerField(default=0)
-    lunch_price = models.DecimalField(
+    lunch_amount = models.DecimalField(
         max_digits=10, decimal_places=2, default=0,
-        help_text="Цена одного обеда",
+        help_text="Сумма за все обеды",
     )
-    dinner_price = models.DecimalField(
+    dinner_amount = models.DecimalField(
         max_digits=10, decimal_places=2, default=0,
-        help_text="Цена одного ужина",
+        help_text="Сумма за все ужины",
+    )
+    rate_plan = models.ForeignKey(
+        "RatePlan",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="bookings",
+        verbose_name="Тариф",
     )
 
     dietary_requirements = models.JSONField(default=list, blank=True)
@@ -509,10 +522,7 @@ class Booking(models.Model):
     @property
     def meals_total(self):
         from decimal import Decimal
-        return (
-            (self.lunch_price or Decimal("0")) * (self.lunch_count or 0)
-            + (self.dinner_price or Decimal("0")) * (self.dinner_count or 0)
-        )
+        return (self.lunch_amount or Decimal("0")) + (self.dinner_amount or Decimal("0"))
 
     @property
     def guest_count(self):

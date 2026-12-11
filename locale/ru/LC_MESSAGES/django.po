@@ -844,5 +844,48 @@ msgstr "Цена одного ужина"
 msgid "Price cannot be negative."
 msgstr "Цена не может быть отрицательной."
 
+msgid "Rate"
+msgstr "Тариф"
+
+msgid "Select a rate"
+msgstr "Выберите тариф"
+
+msgid "Select a rate."
+msgstr "Выберите тариф."
+
+msgid "Select a rate to see the price."
+msgstr "Выберите тариф, чтобы увидеть цену."
+
+msgid "This rate does not apply to the selected room."
+msgstr "Этот тариф не подходит для выбранного номера."
+
+msgid ""
+"No active rates for this room. Add or switch on a rate in Administration → "
+"Rate plans."
+msgstr ""
+"Для этого номера нет активных тарифов. Добавьте или включите тариф в "
+"Администрировании → Rate plans."
+
+msgid "Lunches, total"
+msgstr "Обеды, сумма"
+
+msgid "Dinners, total"
+msgstr "Ужины, сумма"
+
+msgid "pcs."
+msgstr "шт."
+
+msgid "Bookings by rate"
+msgstr "Бронирования по тарифам"
+
+msgid "Check-in in the selected period, without cancelled"
+msgstr "Заезд в выбранный период, без отменённых"
+
+msgid "Without rate"
+msgstr "Без тарифа"
+
+msgid "Total for lunches and dinners"
+msgstr "Итого за обеды и ужины"
+
 #~ msgid "Entire glamping unit"
 #~ msgstr "Комната целиком"

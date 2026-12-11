@@ -11,7 +11,7 @@ from django.urls import reverse_lazy
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
-from .models import Bed, Booking, Payment, Room
+from .models import Bed, Booking, Payment, RatePlan, Room
 from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect, render
 from django.core.exceptions import ValidationError
@@ -25,6 +25,7 @@ from django.http import JsonResponse
 from .services import (
     calculate_booking_breakdown,
     calculate_booking_total,
+    plans_for_room,
     save_booking_safely,
 )
 
@@ -45,6 +46,9 @@ def _price_labels(request):
         "dinners": _("Dinners"),
         "included": _("included"),
         "years": _("years old"),
+        "lunches_label": _("Lunches"),
+        "pcs": _("pcs."),
+        "dinners_label": _("Dinners"),
         "child_n": _("Child"),
         "choose_age": _("— age —"),
         "under_one": _("under 1 year"),
@@ -347,11 +351,34 @@ def reports(request):
         }
         for row in source_counts
     ]
+    # Тарифы и питание считаем только по состоявшимся (не отменённым) броням.
+    live_bookings = report_bookings.exclude(
+        status__in=[Booking.Status.CANCELLED, Booking.Status.NO_SHOW]
+    )
+    plan_counts = (
+        live_bookings.values("rate_plan__name")
+        .annotate(total=Count("id"))
+        .order_by("-total", "rate_plan__name")
+    )
+    booking_plans = [
+        {"label": row["rate_plan__name"] or _("Without rate"), "count": row["total"]}
+        for row in plan_counts
+    ]
+    meals = live_bookings.aggregate(
+        breakfasts=Sum("breakfast_count"),
+        lunches=Sum("lunch_count"),
+        lunch_amount=Sum("lunch_amount"),
+        dinners=Sum("dinner_count"),
+        dinner_amount=Sum("dinner_amount"),
+    )
+    meals = {key: value or 0 for key, value in meals.items()}
+    meals["amount"] = meals["lunch_amount"] + meals["dinner_amount"]
+
     max_mix_count = max(
-        [item["count"] for item in booking_statuses + booking_sources],
+        [item["count"] for item in booking_statuses + booking_sources + booking_plans],
         default=0,
     )
-    for item in booking_statuses + booking_sources:
+    for item in booking_statuses + booking_sources + booking_plans:
         item["width"] = round(item["count"] / max_mix_count * 100) if max_mix_count else 0
 
     return render(request, "hotel/reports.html", {
@@ -368,6 +395,8 @@ def reports(request):
         "room_chart": room_chart,
         "booking_statuses": booking_statuses,
         "booking_sources": booking_sources,
+        "booking_plans": booking_plans,
+        "meals": meals,
     })
 
 
@@ -523,6 +552,13 @@ def booking_quote(request):
 
     booking_mode = params.get("booking_mode") or Booking.BookingMode.ROOM
     beds_count = len(params.getlist("beds"))
+    rate_plan = None
+    if params.get("rate_plan"):
+        rate_plan = RatePlan.objects.filter(pk=params.get("rate_plan")).first()
+    else:
+        applicable = list(plans_for_room(room, booking_mode))
+        if len(applicable) > 1:
+            return JsonResponse({"ok": False, "error": _("Select a rate to see the price.")})
     booking = Booking(
         room=room,
         booking_mode=booking_mode,
@@ -531,6 +567,7 @@ def booking_quote(request):
         adults_count=adults,
         children_count=len(ages),
         children_ages=ages,
+        rate_plan=rate_plan,
     )
     try:
         breakdown = calculate_booking_breakdown(booking, beds_count=beds_count)
@@ -545,6 +582,8 @@ def booking_quote(request):
             {
                 "date": night["date"].strftime("%d.%m.%Y"),
                 "rule": night["rule"],
+                "plan": night["plan"],
+                "is_base": night["is_base"],
                 "rate": str(night["rate"]),
                 "per_person": night["per_person"],
                 "base_amount": str(night["base_amount"]),

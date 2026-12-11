@@ -989,18 +989,18 @@ class MealPricesTests(TestCase):
 
     def test_lunches_and_dinners_added_to_total(self):
         self.client.post(reverse("booking_create"), self.data(
-            lunch_count=2, lunch_price="500", dinner_count=2, dinner_price="700",
+            lunch_count=2, lunch_amount="1000", dinner_count=2, dinner_amount="1400",
         ))
         booking = Booking.objects.get()
         # 2 × 2500 + 2 × 500 + 2 × 700
         self.assertEqual(booking.total_price, Decimal("7400.00"))
         self.assertEqual(booking.calculated_price, Decimal("7400.00"))
         detail = self.client.get(reverse("booking_detail", args=[booking.pk]))
-        self.assertContains(detail, "× 500 KGS")
+        self.assertContains(detail, "1\u00a0000 KGS")
 
     def test_manual_total_still_wins(self):
         self.client.post(reverse("booking_create"), self.data(
-            lunch_count=2, lunch_price="500", manual_total_price="5500",
+            lunch_count=2, lunch_amount="1000", manual_total_price="5500",
         ))
         booking = Booking.objects.get()
         self.assertEqual(booking.total_price, Decimal("5500.00"))
@@ -1009,3 +1009,88 @@ class MealPricesTests(TestCase):
     def test_no_meal_prices_keeps_old_behaviour(self):
         self.client.post(reverse("booking_create"), self.data(lunch_count=2))
         self.assertEqual(Booking.objects.get().total_price, Decimal("5000.00"))
+
+
+class RatePlanChoiceTests(TestCase):
+    def setUp(self):
+        user = get_user_model().objects.create_user("plans", password="pass-12345")
+        self.client.force_login(user)
+        self.room_type = RoomType.objects.create(name="Burnhouse", capacity=3)
+        self.room = Room.objects.create(room_type=self.room_type, number="B1")
+        other_type = RoomType.objects.create(name="Glamping Big", capacity=4)
+        self.other_room = Room.objects.create(room_type=other_type, number="G1")
+
+        def plan(name, price, breakfast=True, room_type=None, active=True):
+            p = RatePlan.objects.create(
+                name=name, booking_mode="ROOM", pricing_mode="PER_PERSON",
+                room_type=room_type or self.room_type, includes_breakfast=breakfast, is_active=active,
+            )
+            RateRule.objects.create(rate_plan=p, name="Базовая", is_base=True, price=Decimal(price))
+            return p
+
+        self.no_breakfast = plan("Ночь без завтрака", "2200", breakfast=False)
+        self.breakfast = plan("Ночь с завтраком", "2500")
+        self.full_board = plan("Комплексное питание", "3500")
+        self.summer = plan("Комплексное + кымыз", "4000", active=False)
+        self.other_plan = plan("Big", "10000", room_type=other_type)
+
+    def data(self, **extra):
+        data = {
+            "guest_name": "Гость", "room": self.room.pk, "booking_mode": "ROOM",
+            "check_in": "2026-10-20", "check_out": "2026-10-22", "booking_source": "Телефон",
+            "adults_count": 2, "children_count": 0, "children_ages": "[]", "status": "CONFIRMED",
+        }
+        data.update(extra)
+        return data
+
+    def test_selected_plan_is_used(self):
+        self.client.post(reverse("booking_create"), self.data(rate_plan=self.full_board.pk))
+        booking = Booking.objects.get()
+        self.assertEqual(booking.rate_plan, self.full_board)
+        self.assertEqual(booking.total_price, Decimal("14000.00"))  # 3500 × 2 × 2 ночи
+
+    def test_plan_required_when_several(self):
+        response = self.client.post(reverse("booking_create"), self.data())
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Выберите тариф")
+        self.assertFalse(Booking.objects.exists())
+
+    def test_single_plan_selected_automatically(self):
+        self.client.post(reverse("booking_create"), self.data(
+            room=self.other_room.pk, adults_count=2,
+        ))
+        booking = Booking.objects.get()
+        self.assertEqual(booking.rate_plan, self.other_plan)
+
+    def test_plan_of_other_room_type_rejected(self):
+        response = self.client.post(reverse("booking_create"), self.data(rate_plan=self.other_plan.pk))
+        self.assertContains(response, "не подходит")
+        self.assertFalse(Booking.objects.exists())
+
+    def test_inactive_plan_not_offered(self):
+        page = self.client.get(reverse("booking_create"))
+        self.assertContains(page, "Ночь без завтрака")
+        self.assertNotContains(page, "Комплексное + кымыз")
+
+    def test_quote_uses_plan(self):
+        data = self.client.get(reverse("booking_quote"), {
+            "room": self.room.pk, "booking_mode": "ROOM", "rate_plan": self.no_breakfast.pk,
+            "check_in": "2026-10-20", "check_out": "2026-10-21", "adults_count": 2, "children_ages": "[]",
+        }).json()
+        self.assertEqual(data["total"], "4400.00")
+        self.assertEqual(data["nights"][0]["plan"], "Ночь без завтрака")
+        no_plan = self.client.get(reverse("booking_quote"), {
+            "room": self.room.pk, "booking_mode": "ROOM",
+            "check_in": "2026-10-20", "check_out": "2026-10-21", "adults_count": 2, "children_ages": "[]",
+        }).json()
+        self.assertFalse(no_plan["ok"])
+
+    def test_reports_show_plans_and_meals(self):
+        self.client.post(reverse("booking_create"), self.data(
+            rate_plan=self.breakfast.pk, lunch_count=3, lunch_amount="1800", dinner_count=2, dinner_amount="2000",
+        ))
+        response = self.client.get(reverse("reports"), {"start_date": "2026-10-01", "end_date": "2026-10-31"})
+        self.assertEqual(response.context["meals"]["lunch_amount"], Decimal("1800.00"))
+        self.assertEqual(response.context["meals"]["amount"], Decimal("3800.00"))
+        self.assertEqual(response.context["booking_plans"][0]["label"], "Ночь с завтраком")
+        self.assertContains(response, "Бронирования по тарифам")

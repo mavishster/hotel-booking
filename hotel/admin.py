@@ -21,7 +21,14 @@ from .services import save_booking_safely, validate_booking
 admin.site.register(RoomType)
 admin.site.register(Room)
 admin.site.register(Bed)
-admin.site.register(RatePlan)
+
+
+@admin.register(RatePlan)
+class RatePlanAdmin(admin.ModelAdmin):
+    list_display = ("name", "room_type", "room", "pricing_mode", "includes_breakfast", "is_active")
+    list_editable = ("is_active",)
+    list_filter = ("is_active", "room_type")
+    search_fields = ("name",)
 admin.site.register(RateRule)
 
 

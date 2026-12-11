@@ -487,6 +487,15 @@
                     {% endfor %}
                 </div>
 
+                <div class="field full" id="rate-plan-field">
+                    <label for="{{ form.rate_plan.id_for_label }}">{{ form.rate_plan.label }}</label>
+                    {{ form.rate_plan }}
+                    <p class="help" id="rate-plan-empty" hidden>{% trans "No active rates for this room. Add or switch on a rate in Administration → Rate plans." %}</p>
+                    {% for error in form.rate_plan.errors %}
+                    <div class="errors">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
                 <fieldset class="field full" id="beds-field">
                     <legend>{% trans "Select beds" %}</legend>
                     <div class="bed-options">
@@ -648,16 +657,16 @@
                             <dt>{% trans "Guests" %}</dt><dd id="price-guests"></dd>
                             <dt>{% trans "Meals" %}</dt><dd id="price-meals"></dd>
                         </dl>
-                        <div class="meal-prices" id="meal-prices" hidden>
-                            <div class="meal-price" id="lunch-price-row" hidden>
-                                <label for="{{ form.lunch_price.id_for_label }}">{% trans "Lunch price (each)" %}</label>
-                                <div class="price-input">{{ form.lunch_price }}<span>KGS</span></div>
-                                {% for error in form.lunch_price.errors %}<div class="errors">{{ error }}</div>{% endfor %}
+                        <div class="meal-prices" id="meal-prices">
+                            <div class="meal-price">
+                                <label for="{{ form.lunch_amount.id_for_label }}">{% trans "Lunches, total" %}</label>
+                                <div class="price-input">{{ form.lunch_amount }}<span>KGS</span></div>
+                                {% for error in form.lunch_amount.errors %}<div class="errors">{{ error }}</div>{% endfor %}
                             </div>
-                            <div class="meal-price" id="dinner-price-row" hidden>
-                                <label for="{{ form.dinner_price.id_for_label }}">{% trans "Dinner price (each)" %}</label>
-                                <div class="price-input">{{ form.dinner_price }}<span>KGS</span></div>
-                                {% for error in form.dinner_price.errors %}<div class="errors">{{ error }}</div>{% endfor %}
+                            <div class="meal-price">
+                                <label for="{{ form.dinner_amount.id_for_label }}">{% trans "Dinners, total" %}</label>
+                                <div class="price-input">{{ form.dinner_amount }}<span>KGS</span></div>
+                                {% for error in form.dinner_amount.errors %}<div class="errors">{{ error }}</div>{% endfor %}
                             </div>
                         </div>
                         <table class="price-table" id="price-table" hidden>
@@ -715,6 +724,8 @@
     </main>
 
     {{ form.bed_rooms|json_script:"bed-rooms" }}
+    {{ form.plan_info|json_script:"plan-info" }}
+    {{ form.room_types|json_script:"room-types" }}
     <script>
         const modeField = document.getElementById("id_booking_mode");
         const bedsField = document.getElementById("beds-field");
@@ -738,6 +749,32 @@
         modeField.addEventListener("change", updateBedsVisibility);
         roomField.addEventListener("change", updateBedsVisibility);
         updateBedsVisibility();
+
+        // Тарифы: показываем только подходящие выбранному номеру и типу бронирования.
+        const planInfo = JSON.parse(document.getElementById("plan-info").textContent);
+        const roomTypes = JSON.parse(document.getElementById("room-types").textContent);
+        const planField = document.getElementById("id_rate_plan");
+        function updatePlans() {
+            const room = roomField.value;
+            const roomType = roomTypes[room];
+            const options = [...planField.options].filter((o) => o.value);
+            let visible = [];
+            options.forEach((option) => {
+                const plan = planInfo[option.value];
+                const fits = room && plan && plan.mode === modeField.value &&
+                    (plan.room === room || plan.room_type === roomType);
+                option.hidden = !fits;
+                option.disabled = !fits;
+                if (fits) visible.push(option);
+            });
+            if (planField.selectedOptions[0] && planField.selectedOptions[0].disabled) planField.value = "";
+            if (visible.length === 1 && !planField.value) planField.value = visible[0].value;
+            document.getElementById("rate-plan-empty").hidden = !room || visible.length > 0;
+            planField.dispatchEvent(new Event("change", {bubbles: true}));
+        }
+        roomField.addEventListener("change", updatePlans);
+        modeField.addEventListener("change", updatePlans);
+        updatePlans();
 
         // Причина отмены нужна только для статуса «Отменено».
         const statusField = document.getElementById("id_status");
@@ -829,6 +866,8 @@
                 if (!start || !end) return null;
                 const nights = Math.round((new Date(end) - new Date(start)) / 86400000);
                 if (nights <= 0) return null;
+                const plan = planInfo[field("id_rate_plan").value];
+                if (plan && !plan.breakfast) return 0;
                 return (adults + children) * nights;
             }
 
@@ -852,7 +891,7 @@
                 if (event.isTrusted) manual = true;
                 note.hidden = manual;
             });
-            ["id_adults_count", "id_children_count", "id_check_in", "id_check_out"].forEach((id) => {
+            ["id_adults_count", "id_children_count", "id_check_in", "id_check_out", "id_rate_plan"].forEach((id) => {
                 field(id).addEventListener("input", update);
                 field(id).addEventListener("change", update);
             });
@@ -978,7 +1017,8 @@
                     if (Number(night.children_surcharge)) {
                         parts.push(L.children_surcharge + " " + money(night.children_surcharge));
                     }
-                    [night.date, parts.join(" + ") + " · " + night.rule, money(night.total)].forEach((text, i) => {
+                    const ruleLabel = night.is_base ? night.plan : night.plan + " · " + night.rule;
+                    [night.date, parts.join(" + ") + " · " + ruleLabel, money(night.total)].forEach((text, i) => {
                         const td = document.createElement("td");
                         td.textContent = text;
                         if (i === 2) td.className = "num";
@@ -986,16 +1026,15 @@
                     });
                     rows.appendChild(tr);
                 });
-                const lunchPrice = Number(fieldValue("lunch_price") || 0);
-                const dinnerPrice = Number(fieldValue("dinner_price") || 0);
+                const lunchAmount = Number(fieldValue("lunch_amount") || 0);
+                const dinnerAmount = Number(fieldValue("dinner_amount") || 0);
                 let mealsTotal = 0;
-                [[l, lunchPrice, L.lunches], [d, dinnerPrice, L.dinners]].forEach(([count, price, label]) => {
-                    if (!count || !price) return;
-                    const amount = count * price;
+                [[l, lunchAmount, L.lunches], [d, dinnerAmount, L.dinners]].forEach(([count, amount, label]) => {
+                    if (!amount) return;
                     mealsTotal += amount;
                     const tr = document.createElement("tr");
                     tr.className = "meal-row";
-                    [label, count + " × " + money(price), money(amount)].forEach((text, i) => {
+                    [label, count ? count + " " + L.pcs : "", money(amount)].forEach((text, i) => {
                         const td = document.createElement("td");
                         td.textContent = text;
                         if (i === 2) td.className = "num";
@@ -1011,7 +1050,7 @@
 
             async function refresh() {
                 const params = new URLSearchParams();
-                ["room", "booking_mode", "check_in", "check_out", "adults_count", "children_ages"].forEach((name) => {
+                ["room", "booking_mode", "rate_plan", "check_in", "check_out", "adults_count", "children_ages"].forEach((name) => {
                     params.set(name, fieldValue(name));
                 });
                 form.querySelectorAll('input[name="beds"]:checked').forEach((box) => params.append("beds", box.value));
@@ -1026,16 +1065,7 @@
                 }
             }
 
-            function updateMealInputs() {
-                const lunches = Number(fieldValue("lunch_count") || 0);
-                const dinners = Number(fieldValue("dinner_count") || 0);
-                el("lunch-price-row").hidden = !lunches;
-                el("dinner-price-row").hidden = !dinners;
-                el("meal-prices").hidden = !lunches && !dinners;
-            }
-
             function schedule() {
-                updateMealInputs();
                 clearTimeout(timer);
                 timer = setTimeout(refresh, 300);
             }
@@ -1047,7 +1077,6 @@
             form.addEventListener("change", (event) => {
                 if (event.target !== manual && event.target !== prepayment && event.target.name !== "prepayment_method") schedule();
             });
-            updateMealInputs();
             refresh();
         })();
     </script>

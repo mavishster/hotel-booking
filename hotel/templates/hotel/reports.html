@@ -321,6 +321,28 @@
                     </div>
                     {% else %}<p class="empty">{% trans "No bookings in this period." %}</p>{% endif %}
                 </article>
+                <article class="panel">
+                    <div class="panel-heading"><div><h2>{% trans "Bookings by rate" %}</h2><p>{% trans "Check-in in the selected period, without cancelled" %}</p></div></div>
+                    {% if booking_plans %}
+                    <div class="mix-list">
+                        {% for item in booking_plans %}
+                        <div class="mix-row">
+                            <div class="row-heading"><span>{{ item.label }}</span><strong>{{ item.count }}</strong></div>
+                            <div class="track"><div class="fill" style="width:{{ item.width }}%"></div></div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}<p class="empty">{% trans "No bookings in this period." %}</p>{% endif %}
+                </article>
+                <article class="panel">
+                    <div class="panel-heading"><div><h2>{% trans "Meals" %}</h2><p>{% trans "Check-in in the selected period, without cancelled" %}</p></div></div>
+                    <div class="mix-list">
+                        <div class="mix-row"><div class="row-heading"><span>{% trans "Breakfasts" %} ({% trans "included" %})</span><strong>{{ meals.breakfasts }}</strong></div></div>
+                        <div class="mix-row"><div class="row-heading"><span>{% trans "Lunches" %}: {{ meals.lunches }}</span><strong>{{ meals.lunch_amount|floatformat:"-2g" }} KGS</strong></div></div>
+                        <div class="mix-row"><div class="row-heading"><span>{% trans "Dinners" %}: {{ meals.dinners }}</span><strong>{{ meals.dinner_amount|floatformat:"-2g" }} KGS</strong></div></div>
+                        <div class="mix-row"><div class="row-heading"><span><b>{% trans "Total for lunches and dinners" %}</b></span><strong>{{ meals.amount|floatformat:"-2g" }} KGS</strong></div></div>
+                    </div>
+                </article>
             </section>
         </main>
     </div>

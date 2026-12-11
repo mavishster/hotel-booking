@@ -7,22 +7,31 @@ from django.db import models
 from .models import Booking, RatePlan, RateRule
 
 
-def get_room_rate_for_date(room, booking_mode, date):
+def get_room_rate_for_date(room, booking_mode, date, rate_plan=None):
     """Возвращает цену за ночь с учетом тарифов и приоритетов."""
-    return get_room_rate_rule_for_date(room, booking_mode, date).price
+    return get_room_rate_rule_for_date(room, booking_mode, date, rate_plan).price
 
 
-def get_room_rate_rule_for_date(room, booking_mode, date):
-    """Возвращает правило цены (RateRule), действующее для номера на дату."""
-    rate_plans = list(
-        RatePlan.objects.filter(
-            is_active=True,
-            booking_mode=booking_mode,
-        ).filter(
-            models.Q(room=room)
-            | models.Q(room_type=room.room_type)
-        )
+def plans_for_room(room, booking_mode):
+    """Активные тарифы, которые относятся к номеру или его типу."""
+    return RatePlan.objects.filter(
+        is_active=True,
+        booking_mode=booking_mode,
+    ).filter(
+        models.Q(room=room)
+        | models.Q(room_type=room.room_type)
     )
+
+
+def get_room_rate_rule_for_date(room, booking_mode, date, rate_plan=None):
+    """Возвращает правило цены (RateRule), действующее для номера на дату.
+
+    Если тариф выбран в брони, считаем только по нему.
+    """
+    if rate_plan is not None:
+        rate_plans = [rate_plan]
+    else:
+        rate_plans = list(plans_for_room(room, booking_mode))
 
     if not rate_plans:
         raise ValueError(
@@ -78,6 +87,11 @@ def get_room_rate_rule_for_date(room, booking_mode, date):
     if base_rules:
         return base_rules[0]
 
+    if rate_plan is not None:
+        raise ValueError(
+            f"Тариф «{rate_plan.name}» не действует на {date:%d.%m.%Y}: "
+            f"добавьте ему базовую цену или правило на эти даты"
+        )
     raise ValueError(
         f"Не найден базовый тариф для комнаты {room.number} "
         f"на {date:%d.%m.%Y}"
@@ -241,6 +255,7 @@ def calculate_booking_breakdown(booking, beds_count=1):
             booking.room,
             booking.booking_mode,
             current_date,
+            booking.rate_plan if booking.rate_plan_id else None,
         )
         nightly_rate = rate_rule.price
         per_person = False
@@ -265,6 +280,8 @@ def calculate_booking_breakdown(booking, beds_count=1):
         nights.append({
             "date": current_date,
             "rule": rate_rule.name,
+            "plan": rate_rule.rate_plan.name,
+            "is_base": rate_rule.is_base,
             "rate": nightly_rate,
             "per_person": per_person,
             "base_amount": base_amount,

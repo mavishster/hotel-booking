@@ -1,5 +1,6 @@
 
 from django import forms
+from django.db import models
 
 from .models import (
     Bed,
@@ -7,10 +8,11 @@ from .models import (
     BookingSourceOption,
     DietaryOption,
     Payment,
+    RatePlan,
     Room,
     booking_source_choices,
 )
-from .services import validate_booking
+from .services import plans_for_room, validate_booking
 from django.utils.translation import gettext_lazy as _
 
 
@@ -100,8 +102,9 @@ class BookingForm(forms.ModelForm):
             "breakfast_count",
             "lunch_count",
             "dinner_count",
-            "lunch_price",
-            "dinner_price",
+            "lunch_amount",
+            "dinner_amount",
+            "rate_plan",
             "dietary_requirements",
             "allergies",
             "meal_notes",
@@ -112,8 +115,8 @@ class BookingForm(forms.ModelForm):
             "children_ages": forms.HiddenInput(),
             "special_requests": forms.Textarea(attrs={"rows": 2}),
             "allergies": forms.Textarea(attrs={"rows": 2}),
-            "lunch_price": forms.NumberInput(attrs={"min": 0, "step": "any"}),
-            "dinner_price": forms.NumberInput(attrs={"min": 0, "step": "any"}),
+            "lunch_amount": forms.NumberInput(attrs={"min": 0, "step": "any"}),
+            "dinner_amount": forms.NumberInput(attrs={"min": 0, "step": "any"}),
             "meal_notes": forms.Textarea(attrs={"rows": 2}),
             "internal_notes": forms.Textarea(attrs={"rows": 2}),
         }
@@ -121,8 +124,30 @@ class BookingForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         
         super().__init__(*args, **kwargs)
-        for name in ("lunch_price", "dinner_price"):
+        for name in ("lunch_amount", "dinner_amount"):
             self.fields[name].required = False
+
+        # Тарифы: активные (и текущий тариф брони, даже если его уже выключили).
+        plan_filter = models.Q(is_active=True)
+        if self.instance.pk and self.instance.rate_plan_id:
+            plan_filter |= models.Q(pk=self.instance.rate_plan_id)
+        plans = list(RatePlan.objects.filter(plan_filter).order_by("name"))
+        self.fields["rate_plan"].queryset = RatePlan.objects.filter(pk__in=[p.pk for p in plans]).order_by("name")
+        self.fields["rate_plan"].label_from_instance = lambda plan: plan.name
+        self.fields["rate_plan"].empty_label = _("Select a rate")
+        self.fields["rate_plan"].label = _("Rate")
+        self.plan_info = {
+            str(plan.pk): {
+                "room_type": str(plan.room_type_id or ""),
+                "room": str(plan.room_id or ""),
+                "mode": plan.booking_mode,
+                "breakfast": plan.includes_breakfast,
+            }
+            for plan in plans
+        }
+        self.room_types = {
+            str(room.pk): str(room.room_type_id) for room in self.fields["room"].queryset
+        }
         if self.instance.pk and self.instance.price_overridden:
             self.fields["manual_total_price"].initial = self.instance.total_price
         if self.instance.pk:
@@ -179,6 +204,7 @@ class BookingForm(forms.ModelForm):
 
     def clean(self):
         cleaned_data = super().clean()
+        self._check_rate_plan(cleaned_data)
         beds = cleaned_data.get("beds")
         if all(cleaned_data.get(field) is not None for field in (
             "room", "booking_mode", "check_in", "check_out", "adults_count", "children_count"
@@ -243,17 +269,38 @@ class BookingForm(forms.ModelForm):
         elif prepayment:
             prepayment.delete()
 
-    def clean_lunch_price(self):
-        value = self.cleaned_data.get("lunch_price") or 0
+    def clean_lunch_amount(self):
+        value = self.cleaned_data.get("lunch_amount") or 0
         if value < 0:
             raise forms.ValidationError(_("Price cannot be negative."))
         return value
 
-    def clean_dinner_price(self):
-        value = self.cleaned_data.get("dinner_price") or 0
+    def clean_dinner_amount(self):
+        value = self.cleaned_data.get("dinner_amount") or 0
         if value < 0:
             raise forms.ValidationError(_("Price cannot be negative."))
         return value
+
+    def _check_rate_plan(self, cleaned_data):
+        """Тариф должен подходить номеру; если подходящий один — подставляем сам."""
+        room = cleaned_data.get("room")
+        mode = cleaned_data.get("booking_mode")
+        plan = cleaned_data.get("rate_plan")
+        if not room or not mode:
+            return
+        applicable = list(plans_for_room(room, mode))
+        if plan is not None:
+            fits = plan.booking_mode == mode and (
+                plan.room_id == room.pk or plan.room_type_id == room.room_type_id
+            )
+            if not fits:
+                self.add_error("rate_plan", _("This rate does not apply to the selected room."))
+            return
+        if len(applicable) == 1:
+            cleaned_data["rate_plan"] = applicable[0]
+            self.instance.rate_plan = applicable[0]
+        elif len(applicable) > 1:
+            self.add_error("rate_plan", _("Select a rate."))
 
     def clean_breakfast_count(self):
         return self.cleaned_data.get("breakfast_count") or 0
