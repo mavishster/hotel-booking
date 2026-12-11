@@ -750,6 +750,7 @@ class PrepaymentAndPaymentsTests(TestCase):
         self.assertEqual(booking.payment_summary()["balance"], Decimal("0.00"))
         page = self.client.get(reverse("booking_list"))
         self.assertContains(page, 'class="paid"')
+        self.assertContains(page, "5\u00a0000")  # paid column shows all payments
 
     def test_invalid_payment_amount_rejected(self):
         self.client.post(reverse("booking_create"), self.post_data())

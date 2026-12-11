@@ -249,8 +249,8 @@
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            width: 34px;
-            height: 34px;
+            width: 30px;
+            height: 30px;
             border-radius: 8px;
             color: #475467;
             border: 1px solid #e4e7ec;
@@ -259,7 +259,7 @@
         }
 
         .icon-button + .icon-button {
-            margin-left: 6px;
+            margin-left: 4px;
         }
 
         .icon-button.danger:hover {
@@ -480,7 +480,7 @@
                                 <th>{% trans "Check-out" %}</th>
                                 <th>{% trans "Guests" %}</th>
                                 <th class="num">{% trans "Total amount" %}</th>
-                                <th class="num">{% trans "Prepayment" %}</th>
+                                <th class="num">{% trans "Paid" %}</th>
                                 <th class="num">{% trans "Balance due" %}</th>
                                 <th></th>
                             </tr>
@@ -506,9 +506,9 @@
                                     {% if booking.total_price is not None %}{{ booking.total_price|floatformat:"-2g" }}{% else %}<span class="muted">—</span>{% endif %}
                                 </td>
                                 <td class="num">
-                                    {% if booking.money.prepaid %}
-                                    {{ booking.money.prepaid|floatformat:"-2g" }}
-                                    <br><span class="muted small">{{ booking.money.prepaid_at|date:"d.m.Y" }}</span>
+                                    {% if booking.money.paid %}
+                                    {{ booking.money.paid|floatformat:"-2g" }}
+                                    {% if booking.money.last_paid_at %}<br><span class="muted small">{{ booking.money.last_paid_at|date:"d.m.Y" }}</span>{% endif %}
                                     {% else %}<span class="muted">—</span>{% endif %}
                                 </td>
                                 <td class="num">
@@ -517,8 +517,7 @@
                                     {% elif booking.money.balance > 0 %}
                                     <span class="due">{{ booking.money.balance|floatformat:"-2g" }}</span>
                                     {% elif booking.money.last_paid_at %}
-                                    <span class="paid">{% trans "Paid" %}</span>
-                                    <br><span class="muted small">{{ booking.money.last_paid_at|date:"d.m.Y" }}</span>
+                                    <span class="paid">0 ✓</span>
                                     {% else %}
                                     <span class="muted">0</span>
                                     {% endif %}
