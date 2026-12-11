@@ -259,6 +259,18 @@
         .legend-dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:5px; background:#84caff; }
         .legend-dot.free { background:#d0d5dd; }
         .legend-dot.tentative { background:#fec84b; }
+        .month-nav a { padding:6px 10px; font-size:20px; line-height:1; }
+        @media (max-width: 760px) {
+            .calendar-toolbar { flex-wrap:wrap; padding:16px; gap:10px; }
+            .calendar-toolbar > div:first-child { flex:1 1 100%; }
+            .month-nav { flex:1 1 auto; }
+            .calendar-add { white-space:nowrap; }
+            .calendar { min-width:760px; }
+            .calendar th:first-child, .calendar td:first-child { width:96px; }
+            .calendar td:first-child { padding:8px; font-size:13px; }
+            .calendar td { height:50px; }
+            .calendar-legend { padding:10px 16px; gap:10px; }
+        }
 
         @media (max-width: 1100px) {
             .stats {
@@ -423,7 +435,7 @@
                         <a class="calendar-add" href="{% url 'booking_create' %}">+ {% trans "New booking" %}</a>
                     </div>
                     {% if calendar_rows %}
-                    <div class="calendar-scroll">
+                    <div class="calendar-scroll" id="calendar-scroll">
                         <table class="calendar">
                             <thead><tr><th>{% trans "Room" %}</th>{% for day in calendar_days %}<th class="{% if day.month != calendar_month.month %}outside{% endif %} {% if day == calendar_today %}today{% endif %}">{{ day|date:"D" }}<br>{{ day|date:"j" }}</th>{% endfor %}</tr></thead>
                             <tbody>
@@ -459,6 +471,17 @@
             </main>
         </div>
     </div>
+    <script>
+        // На узком экране сразу прокручиваем календарь к сегодняшнему дню.
+        (function () {
+            const scroller = document.getElementById("calendar-scroll");
+            const today = scroller && scroller.querySelector("th.today");
+            const first = scroller && scroller.querySelector("th:first-child");
+            if (today && first && scroller.scrollWidth > scroller.clientWidth) {
+                scroller.scrollLeft = Math.max(0, today.offsetLeft - first.offsetWidth - 2 * today.offsetWidth);
+            }
+        })();
+    </script>
 </body>
 
 </html>

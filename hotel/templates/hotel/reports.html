@@ -234,12 +234,12 @@
             <section class="stats">
                 <article class="card">
                     <p class="card-label">{% trans "Net payments collected" %}</p>
-                    <p class="card-value">{{ net_collected|floatformat:2 }} KGS</p>
+                    <p class="card-value">{{ net_collected|floatformat:"-2g" }} KGS</p>
                     <p class="card-note">{% trans "Payments minus refunds recorded during this period" %}</p>
                 </article>
                 <article class="card">
                     <p class="card-label">{% trans "Booked revenue" %}</p>
-                    <p class="card-value">{{ booked_revenue|floatformat:2 }} KGS</p>
+                    <p class="card-value">{{ booked_revenue|floatformat:"-2g" }} KGS</p>
                     <p class="card-note">{% trans "Booking value for confirmed stays starting in this period" %}</p>
                 </article>
                 <article class="card">
@@ -258,12 +258,12 @@
                 <article class="panel">
                     <div class="panel-heading">
                         <div><h2>{% trans "Daily cash flow" %}</h2><p>{% trans "Net payments recorded per day" %}</p></div>
-                        <strong>{{ net_collected|floatformat:2 }} KGS</strong>
+                        <strong>{{ net_collected|floatformat:"-2g" }} KGS</strong>
                     </div>
                     <div class="chart-scroll">
                         <div class="daily-chart" role="img" aria-label="{% trans 'Daily payments and refunds chart' %}">
                             {% for item in daily_chart %}
-                            <div class="day-column" title="{{ item.day|date:'d M Y' }}: {{ item.amount|floatformat:2 }} KGS">
+                            <div class="day-column" title="{{ item.day|date:'d M Y' }}: {{ item.amount|floatformat:"-2g" }} KGS">
                                 <div class="bar-track">
                                     {% if item.amount %}
                                     <div class="bar{% if item.amount < 0 %} refund{% endif %}" style="height:{{ item.height }}%"></div>

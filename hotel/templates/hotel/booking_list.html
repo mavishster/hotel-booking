@@ -361,6 +361,82 @@
             color: var(--muted);
         }
 
+        @media (max-width: 760px) {
+            /* Список броней превращается в карточки */
+            .table-wrap {
+                overflow: visible;
+            }
+
+            table,
+            thead,
+            tbody,
+            tr,
+            td {
+                display: block;
+                width: 100%;
+            }
+
+            thead {
+                display: none;
+            }
+
+            table {
+                white-space: normal;
+            }
+
+            tbody tr {
+                position: relative;
+                padding: 14px 16px;
+                gap: 10px 12px !important;
+                border-bottom: 1px solid var(--border);
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 6px 12px;
+            }
+
+            tbody tr:hover {
+                background: transparent;
+            }
+
+            tbody tr td,
+            tbody tr:last-child td {
+                padding: 0;
+                border: 0;
+            }
+
+            td.cell-guest {
+                grid-column: 1 / -1;
+                padding-right: 110px;
+                font-size: 15px;
+            }
+
+            td[data-label]::before {
+                content: attr(data-label);
+                display: block;
+                font-size: 11px;
+                color: var(--muted, #667085);
+                text-transform: uppercase;
+                letter-spacing: .03em;
+                margin-bottom: 2px;
+            }
+
+            th.num,
+            td.num {
+                text-align: left;
+            }
+
+            td.row-actions {
+                position: absolute;
+                top: 12px;
+                right: 12px;
+                width: auto;
+            }
+
+            td:first-child {
+                min-width: 0;
+            }
+        }
+
         @media (max-width: 650px) {
             .sidebar {
                 position: static;
@@ -488,7 +564,7 @@
                         <tbody>
                             {% for booking in bookings %}
                             <tr{% if booking.status == 'CANCELLED' or booking.status == 'NO_SHOW' %} class="row-inactive"{% endif %}>
-                                <td>
+                                <td class="cell-guest">
                                     <span class="guest">{{ booking.guest_name }}</span>
                                     {% if booking.status == 'CANCELLED' or booking.status == 'NO_SHOW' %}<span class="tag-cancelled">{{ booking.get_status_display }}</span>{% endif %}
                                     {% if booking.guest_phone %}
@@ -496,22 +572,22 @@
                                     <span class="muted">{{ booking.guest_phone }}</span>
                                     {% endif %}
                                 </td>
-                                <td>{{ booking.room.number }}</td>
-                                <td>{{ booking.check_in|date:"d.m.Y" }}</td>
-                                <td>{{ booking.check_out|date:"d.m.Y" }}</td>
-                                <td>
+                                <td data-label="{% trans "Room" %}">{{ booking.room.number }}</td>
+                                <td data-label="{% trans "Check-in" %}">{{ booking.check_in|date:"d.m.Y" }}</td>
+                                <td data-label="{% trans "Check-out" %}">{{ booking.check_out|date:"d.m.Y" }}</td>
+                                <td data-label="{% trans "Guests" %}">
                                     {% blocktrans count counter=booking.adults_count %}{{ counter }} adult{% plural %}{{ counter }} adults{% endblocktrans %}{% if booking.children_count %}<br>{% blocktrans count counter=booking.children_count %}{{ counter }} child{% plural %}{{ counter }} children{% endblocktrans %}{% endif %}
                                 </td>
-                                <td class="num">
+                                <td data-label="{% trans "Total amount" %}" class="num">
                                     {% if booking.total_price is not None %}{{ booking.total_price|floatformat:"-2g" }}{% else %}<span class="muted">—</span>{% endif %}
                                 </td>
-                                <td class="num">
+                                <td data-label="{% trans "Paid" %}" class="num">
                                     {% if booking.money.paid %}
                                     {{ booking.money.paid|floatformat:"-2g" }}
                                     {% if booking.money.last_paid_at %}<br><span class="muted small">{{ booking.money.last_paid_at|date:"d.m.Y" }}</span>{% endif %}
                                     {% else %}<span class="muted">—</span>{% endif %}
                                 </td>
-                                <td class="num">
+                                <td data-label="{% trans "Balance due" %}" class="num">
                                     {% if booking.total_price is None or booking.status == 'CANCELLED' or booking.status == 'NO_SHOW' %}
                                     <span class="muted">—</span>
                                     {% elif booking.money.balance > 0 %}

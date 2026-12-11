@@ -109,6 +109,8 @@ class BookingForm(forms.ModelForm):
             "check_out": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
             "children_ages": forms.HiddenInput(),
             "special_requests": forms.Textarea(attrs={"rows": 2}),
+            "allergies": forms.Textarea(attrs={"rows": 2}),
+            "meal_notes": forms.Textarea(attrs={"rows": 2}),
             "internal_notes": forms.Textarea(attrs={"rows": 2}),
         }
 

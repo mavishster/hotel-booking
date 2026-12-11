@@ -811,5 +811,29 @@ msgstr "считается автоматически, можно изменит
 msgid "Visible only to staff."
 msgstr "Видны только сотрудникам, гостю не показываются."
 
+msgid "Sign in"
+msgstr "Войти"
+
+msgid "Hotel management"
+msgstr "Управление отелем"
+
+msgid "Welcome back"
+msgstr "Добро пожаловать"
+
+msgid "Sign in to the hotel management system."
+msgstr "Войдите в систему управления отелем."
+
+msgid "Invalid username or password."
+msgstr "Неверный логин или пароль."
+
+msgid "Username"
+msgstr "Логин"
+
+msgid "Password"
+msgstr "Пароль"
+
+msgid "%(occupied)s of %(available)s inventory unit-nights occupied"
+msgstr "Занято %(occupied)s из %(available)s место-ночей"
+
 #~ msgid "Entire glamping unit"
 #~ msgstr "Комната целиком"

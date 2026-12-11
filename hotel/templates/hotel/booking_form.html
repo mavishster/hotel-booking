@@ -11,6 +11,10 @@
             box-sizing: border-box;
         }
 
+        [hidden] {
+            display: none !important;
+        }
+
         body {
             margin: 0;
             background: #f4f6f9;
@@ -81,6 +85,16 @@
             margin-bottom: 8px;
             font-size: 14px;
             font-weight: 600;
+        }
+
+        textarea {
+            width: 100%;
+            min-height: 72px;
+            padding: 10px 12px;
+            border: 1px solid #d1d5db;
+            border-radius: 8px;
+            font: inherit;
+            resize: vertical;
         }
 
         input,
@@ -315,6 +329,36 @@
         }
 
         @media (max-width: 600px) {
+            /* 16px — чтобы iPhone не увеличивал страницу при вводе */
+            input,
+            select,
+            textarea {
+                font-size: 16px !important;
+            }
+
+            .age-item select {
+                min-width: 0;
+                width: 100%;
+            }
+
+            .age-list {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+            }
+
+            .actions {
+                flex-direction: column-reverse;
+            }
+
+            .actions .button {
+                width: 100%;
+                text-align: center;
+            }
+
+            .price-table td:nth-child(2) {
+                font-size: 12px;
+            }
+
             .price-layout {
                 grid-template-columns: 1fr;
             }
