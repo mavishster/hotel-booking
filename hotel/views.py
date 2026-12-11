@@ -28,6 +28,12 @@ from .services import (
     save_booking_safely,
 )
 
+def _other_payments_total(booking):
+    """Оплаты по брони, кроме предоплаты из формы (возвраты вычитаются)."""
+    money = booking.payment_summary()
+    return money["paid"] - money["prepaid"]
+
+
 def _price_labels(request):
     return {
         "lang": (request.LANGUAGE_CODE or "ru")[:2],
@@ -44,6 +50,9 @@ def _price_labels(request):
         "discount": _("Discount"),
         "markup": _("Markup"),
         "balance": _("Balance due"),
+        "other_paid": _("Other payments"),
+        "fully_paid": _("Fully paid"),
+        "overpaid": _("Overpaid"),
         "unavailable": _("Could not calculate the price. Check the connection."),
     }
 
@@ -479,7 +488,12 @@ def booking_edit(request, booking_id):
     return render(
         request,
         "hotel/booking_form.html",
-        {"form": form, "booking": booking, "price_labels": _price_labels(request)},
+        {
+            "form": form,
+            "booking": booking,
+            "price_labels": _price_labels(request),
+            "other_paid": _other_payments_total(booking),
+        },
     )
 
 

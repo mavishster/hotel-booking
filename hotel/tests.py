@@ -789,3 +789,19 @@ class DashboardCountersTests(TestCase):
         self.assertEqual(context["arrivals_today"], 1)
         self.assertEqual(context["departures_today"], 1)
         self.assertEqual(context["active_bookings"], 3)
+
+
+class EditFormOtherPaymentsTests(TestCase):
+    def test_edit_form_knows_about_payments_made_on_detail_page(self):
+        user = get_user_model().objects.create_user("editor", password="pass-12345")
+        self.client.force_login(user)
+        room_type = RoomType.objects.create(name="Burnhouse", capacity=3)
+        room = Room.objects.create(room_type=room_type, number="B1")
+        booking = Booking.objects.create(
+            room=room, booking_mode=Booking.BookingMode.ROOM,
+            check_in=date(2026, 12, 11), check_out=date(2026, 12, 12),
+            adults_count=1, total_price=Decimal("2500.00"),
+        )
+        Payment.objects.create(booking=booking, amount=Decimal("2500.00"))
+        response = self.client.get(reverse("booking_edit", args=[booking.pk]))
+        self.assertContains(response, 'data-other-paid="2500.00"')

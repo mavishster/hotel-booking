@@ -725,5 +725,17 @@ msgstr[0] "из %(counter)s номера"
 msgstr[1] "из %(counter)s номеров"
 msgstr[2] "из %(counter)s номеров"
 
+msgid "Other payments"
+msgstr "Другие оплаты"
+
+msgid "View payments"
+msgstr "Смотреть оплаты"
+
+msgid "Fully paid"
+msgstr "Оплачено полностью"
+
+msgid "Overpaid"
+msgstr "Переплата"
+
 #~ msgid "Entire glamping unit"
 #~ msgstr "Комната целиком"

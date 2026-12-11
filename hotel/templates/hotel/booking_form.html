@@ -252,6 +252,17 @@
             margin-top: 8px;
         }
 
+        .price-other-paid {
+            margin: 12px 0 0;
+            font-size: 14px;
+            color: #475467;
+        }
+
+        .price-balance.done {
+            background: #ecfdf3;
+            color: #067647;
+        }
+
         .price-balance {
             margin: 10px 0 0;
             padding: 10px 12px;
@@ -495,7 +506,7 @@
                 </fieldset>
             </div>
 
-            <section class="price-card" id="price-summary">
+            <section class="price-card" id="price-summary" data-other-paid="{{ other_paid|default:0|stringformat:'s' }}">
                 <h2>{% trans "Price" %}</h2>
                 <div class="price-layout">
                     <div class="price-details">
@@ -543,6 +554,10 @@
                         {% for error in form.prepayment_amount.errors %}
                         <div class="errors">{{ error }}</div>
                         {% endfor %}
+                        {% if other_paid %}
+                        <p class="price-other-paid">{% trans "Other payments" %}: {{ other_paid|floatformat:"-2g" }} KGS
+                            · <a href="{% url 'booking_detail' booking.id %}">{% trans "View payments" %}</a></p>
+                        {% endif %}
                         <p class="price-balance" id="price-balance" hidden></p>
                     </div>
                 </div>
@@ -619,12 +634,17 @@
                 const manualValue = manual && manual.value !== "" ? Number(manual.value) : null;
                 const finalTotal = manualValue !== null && !Number.isNaN(manualValue) ? manualValue : calculatedTotal;
                 const prepaid = prepayment && prepayment.value !== "" ? Number(prepayment.value) : 0;
+                const otherPaid = Number(el("price-summary").dataset.otherPaid || 0);
                 if (finalTotal === null || Number.isNaN(prepaid)) {
                     balance.hidden = true;
                     return;
                 }
+                const due = Math.round((finalTotal - prepaid - otherPaid) * 100) / 100;
                 balance.hidden = false;
-                balance.textContent = L.balance + ": " + money(Math.max(finalTotal - prepaid, 0));
+                balance.classList.toggle("done", due <= 0);
+                if (due > 0) balance.textContent = L.balance + ": " + money(due);
+                else if (due === 0) balance.textContent = L.fully_paid;
+                else balance.textContent = L.overpaid + ": " + money(-due);
             }
 
             function updateDiscount() {
