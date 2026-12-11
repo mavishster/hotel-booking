@@ -757,3 +757,35 @@ class PrepaymentAndPaymentsTests(TestCase):
         for bad in ["", "-5", "abc"]:
             self.client.post(reverse("booking_add_payment", args=[booking.pk]), {"amount": bad})
         self.assertFalse(booking.payments.exists())
+
+
+class DashboardCountersTests(TestCase):
+    def setUp(self):
+        user = get_user_model().objects.create_user("counter", password="pass-12345")
+        self.client.force_login(user)
+        room_type = RoomType.objects.create(name="Burnhouse", capacity=3)
+        self.rooms = [Room.objects.create(room_type=room_type, number=f"B{i}") for i in range(1, 7)]
+        self.today = timezone.localdate()
+
+    def book(self, room, start, nights=1, status=Booking.Status.CONFIRMED):
+        return Booking.objects.create(
+            room=room, booking_mode=Booking.BookingMode.ROOM,
+            check_in=self.today + timedelta(days=start),
+            check_out=self.today + timedelta(days=start + nights),
+            adults_count=1, status=status, cancellation_reason="x",
+        )
+
+    def test_counters(self):
+        self.book(self.rooms[0], 0)                                   # arrives today
+        self.book(self.rooms[1], -1, 2, Booking.Status.CHECKED_IN)    # staying
+        self.book(self.rooms[2], -2, 2, Booking.Status.CHECKED_IN)    # leaves today
+        self.book(self.rooms[3], 0, 1, Booking.Status.CANCELLED)      # cancelled
+        self.book(self.rooms[4], 3)                                   # future
+        self.book(self.rooms[5], -10, 2, Booking.Status.CHECKED_OUT)  # past
+
+        context = self.client.get(reverse("dashboard")).context
+        self.assertEqual(context["free_rooms_today"], 4)  # rooms 1 and 2 are taken tonight
+        self.assertEqual(context["total_rooms"], 6)
+        self.assertEqual(context["arrivals_today"], 1)
+        self.assertEqual(context["departures_today"], 1)
+        self.assertEqual(context["active_bookings"], 3)

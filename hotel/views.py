@@ -48,6 +48,14 @@ def _price_labels(request):
     }
 
 
+# Брони, которые занимают номер (не отменены, гость не выехал).
+ACTIVE_STATUSES = [
+    Booking.Status.TENTATIVE,
+    Booking.Status.CONFIRMED,
+    Booking.Status.CHECKED_IN,
+]
+
+
 class StaffLoginView(LoginView):
     template_name = "hotel/login.html"
     redirect_authenticated_user = True
@@ -108,15 +116,25 @@ def dashboard(request):
 
     context = {
         "active_bookings": Booking.objects.filter(
-            status=Booking.Status.CONFIRMED,
+            status__in=ACTIVE_STATUSES,
+            check_out__gt=today,
         ).count(),
-        "active_rooms": Room.objects.filter(is_active=True).count(),
+        "free_rooms_today": len(rooms) - len({
+            booking.room_id
+            for booking in Booking.objects.filter(
+                room__in=rooms,
+                status__in=ACTIVE_STATUSES,
+                check_in__lte=today,
+                check_out__gt=today,
+            ).only("room_id")
+        }),
+        "total_rooms": len(rooms),
         "arrivals_today": Booking.objects.filter(
-            status=Booking.Status.CONFIRMED,
+            status__in=ACTIVE_STATUSES,
             check_in=today,
         ).count(),
         "departures_today": Booking.objects.filter(
-            status=Booking.Status.CONFIRMED,
+            status__in=[*ACTIVE_STATUSES, Booking.Status.CHECKED_OUT],
             check_out=today,
         ).count(),
         "calendar_days": days,

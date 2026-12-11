@@ -713,5 +713,17 @@ msgstr "Статус бронирования обновлён."
 msgid "Booking updated."
 msgstr "Бронирование обновлено."
 
+msgid "Free today"
+msgstr "Свободно сегодня"
+
+msgid "Current and upcoming reservations"
+msgstr "Текущие и будущие бронирования"
+
+msgid "of %(counter)s room"
+msgid_plural "of %(counter)s rooms"
+msgstr[0] "из %(counter)s номера"
+msgstr[1] "из %(counter)s номеров"
+msgstr[2] "из %(counter)s номеров"
+
 #~ msgid "Entire glamping unit"
 #~ msgstr "Комната целиком"

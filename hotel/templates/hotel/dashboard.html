@@ -384,14 +384,14 @@
                         <div class="card-indicator"></div>
                         <p class="card-label">{% trans "Active bookings" %}</p>
                         <p class="card-value">{{ active_bookings }}</p>
-                        <p class="card-note">{% trans "Current active reservations" %}</p>
+                        <p class="card-note">{% trans "Current and upcoming reservations" %}</p>
                     </article>
 
                     <article class="card">
                         <div class="card-indicator"></div>
-                        <p class="card-label">{% trans "Active rooms" %}</p>
-                        <p class="card-value">{{ active_rooms }}</p>
-                        <p class="card-note">{% trans "Rooms enabled for use" %}</p>
+                        <p class="card-label">{% trans "Free today" %}</p>
+                        <p class="card-value">{{ free_rooms_today }}</p>
+                        <p class="card-note">{% blocktrans count counter=total_rooms %}of {{ counter }} room{% plural %}of {{ counter }} rooms{% endblocktrans %}</p>
                     </article>
 
                     <article class="card">
