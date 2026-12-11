@@ -631,3 +631,19 @@ class ManualTotalPriceTests(TestCase):
         booking.refresh_from_db()
         self.assertEqual(booking.total_price, Decimal("10000.00"))
         self.assertFalse(booking.price_overridden)
+
+
+class AdministrationLinkVisibilityTests(TestCase):
+    def test_link_hidden_for_regular_staff_user(self):
+        user = get_user_model().objects.create_user("worker", password="pass-12345")
+        self.client.force_login(user)
+        for name in ("dashboard", "booking_list", "reports"):
+            response = self.client.get(reverse(name))
+            self.assertEqual(response.status_code, 200)
+            self.assertNotContains(response, reverse("admin:index"))
+
+    def test_link_shown_for_staff_user(self):
+        user = get_user_model().objects.create_user("boss", password="pass-12345", is_staff=True)
+        self.client.force_login(user)
+        for name in ("dashboard", "booking_list", "reports"):
+            self.assertContains(self.client.get(reverse(name)), reverse("admin:index"))

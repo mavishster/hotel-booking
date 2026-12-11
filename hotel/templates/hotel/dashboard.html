@@ -345,7 +345,7 @@
                 <a class="nav-link active" href="{% url 'dashboard' %}">{% trans "Dashboard" %}</a>
                 <a class="nav-link" href="{% url 'booking_list' %}">{% trans "Bookings" %}</a>
                 <a class="nav-link" href="{% url 'reports' %}">{% trans "Reports" %}</a>
-                <a class="nav-link" href="{% url 'admin:index' %}">{% trans "Administration" %}</a>
+                {% if user.is_staff %}<a class="nav-link" href="{% url 'admin:index' %}">{% trans "Administration" %}</a>{% endif %}
             </nav>
         </aside>
 
@@ -448,12 +448,14 @@
                     <div class="calendar-legend"><span><i class="legend-dot free"></i>{% trans "Free" %}</span><span><i class="legend-dot"></i>{% trans "Booked" %}</span><span><i class="legend-dot tentative"></i>{% trans "Tentative" %}</span><span>{% trans "Check-out day is available" %}</span></div>
                 </section>
 
+                {% if user.is_staff %}
                 <section class="section">
                     <h2>{% trans "Quick access" %}</h2>
                     <div class="quick-links">
                         <a class="quick-link" href="{% url 'admin:index' %}">{% trans "Manage hotel data" %}</a>
                     </div>
                 </section>
+                {% endif %}
             </main>
         </div>
     </div>
