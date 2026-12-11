@@ -159,6 +159,18 @@
             cursor: pointer;
         }
 
+        .pair {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        @media (max-width: 600px) {
+            .pair {
+                grid-template-columns: 1fr;
+            }
+        }
+
         .age-list {
             display: flex;
             flex-wrap: wrap;
@@ -376,6 +388,22 @@
                 </div>
 
                 <div class="field">
+                    <label for="{{ form.guest_email.id_for_label }}">{% trans "Email" %}</label>
+                    {{ form.guest_email }}
+                    {% for error in form.guest_email.errors %}
+                    <div class="errors">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="field">
+                    <label for="{{ form.booking_source.id_for_label }}">{% trans "Booking source" %}</label>
+                    {{ form.booking_source }}
+                    {% for error in form.booking_source.errors %}
+                    <div class="errors">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="field">
                     <label for="{{ form.room.id_for_label }}">{% trans "Room" %}</label>
                     {{ form.room }}
                     {% for error in form.room.errors %}
@@ -409,17 +437,6 @@
                     {% endfor %}
                 </fieldset>
 
-                <div class="field">
-                    <label for="{{ form.status.id_for_label }}">{% trans "Status" %}</label>
-                    {{ form.status }}
-                    {% for error in form.status.errors %}<div class="errors">{{ error }}</div>{% endfor %}
-                </div>
-
-                <div class="field full" id="cancellation-field">
-                    <label for="{{ form.cancellation_reason.id_for_label }}">{% trans "Cancellation reason" %}</label>
-                    {{ form.cancellation_reason }}
-                    {% for error in form.cancellation_reason.errors %}<div class="errors">{{ error }}</div>{% endfor %}
-                </div>
 
                 <div class="field">
                     <label for="{{ form.check_in.id_for_label }}">{% trans "Check-in" %}</label>
@@ -461,6 +478,20 @@
                     {% for error in form.children_ages.errors %}
                     <div class="errors">{{ error }}</div>
                     {% endfor %}
+                </div>
+
+                <div class="full pair">
+                <div class="field">
+                    <label for="{{ form.status.id_for_label }}">{% trans "Status" %}</label>
+                    {{ form.status }}
+                    {% for error in form.status.errors %}<div class="errors">{{ error }}</div>{% endfor %}
+                </div>
+
+                <div class="field" id="cancellation-field">
+                    <label for="{{ form.cancellation_reason.id_for_label }}">{% trans "Cancellation reason" %}</label>
+                    {{ form.cancellation_reason }}
+                    {% for error in form.cancellation_reason.errors %}<div class="errors">{{ error }}</div>{% endfor %}
+                </div>
                 </div>
 
                 <div class="field">
@@ -516,6 +547,23 @@
                     <label for="{{ form.meal_notes.id_for_label }}">{% trans "Meal notes" %}</label>
                     {{ form.meal_notes }}
                     {% for error in form.meal_notes.errors %}
+                    <div class="errors">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="field full">
+                    <label for="{{ form.special_requests.id_for_label }}">{% trans "Special requests" %}</label>
+                    {{ form.special_requests }}
+                    {% for error in form.special_requests.errors %}
+                    <div class="errors">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="field full">
+                    <label for="{{ form.internal_notes.id_for_label }}">{% trans "Internal notes" %}</label>
+                    {{ form.internal_notes }}
+                    <p class="help">{% trans "Visible only to staff." %}</p>
+                    {% for error in form.internal_notes.errors %}
                     <div class="errors">{{ error }}</div>
                     {% endfor %}
                 </div>

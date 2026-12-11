@@ -31,6 +31,48 @@ class DietaryOption(models.Model):
         return self.name
 
 
+class BookingSourceOption(models.Model):
+    """Источник (канал) бронирования — редактируется в администрировании."""
+    name = models.CharField("Название", max_length=100, unique=True)
+    is_active = models.BooleanField("Активен", default=True)
+    is_default = models.BooleanField(
+        "По умолчанию",
+        default=False,
+        help_text="Подставляется в новую бронь автоматически. Может быть только один.",
+    )
+    sort_order = models.PositiveSmallIntegerField("Порядок", default=0)
+
+    class Meta:
+        ordering = ["sort_order", "name"]
+        verbose_name = "Источник бронирования"
+        verbose_name_plural = "Источники бронирования"
+
+    def __str__(self):
+        return self.name
+
+    def save(self, *args, **kwargs):
+        if self.is_default:
+            self.is_active = True
+        super().save(*args, **kwargs)
+        if self.is_default:
+            type(self).objects.exclude(pk=self.pk).filter(is_default=True).update(is_default=False)
+
+    @classmethod
+    def default_name(cls):
+        option = cls.objects.filter(is_default=True, is_active=True).first()
+        return option.name if option else ""
+
+
+def booking_source_choices(current=None):
+    """Активные источники + текущее значение брони, если его скрыли."""
+    names = list(
+        BookingSourceOption.objects.filter(is_active=True).values_list("name", flat=True)
+    )
+    if current and current not in names:
+        names.append(current)
+    return [(name, name) for name in names]
+
+
 class Room(models.Model):
     room_type = models.ForeignKey(
         RoomType,
@@ -265,13 +307,7 @@ class Booking(models.Model):
         "NO_SHOW": set(),
     }
 
-    class BookingSource(models.TextChoices):
-        PHONE = "PHONE", _("Phone")
-        WALK_IN = "WALK_IN", _("Walk-in")
-        WHATSAPP = "WHATSAPP", "WhatsApp"
-        WEBSITE = "WEBSITE", _("Website")
-        BOOKING_COM = "BOOKING_COM", "Booking.com"
-        OTHER = "OTHER", _("Other")
+    DEFAULT_SOURCE = "Другое"
 
     room = models.ForeignKey(
         Room,
@@ -321,9 +357,8 @@ class Booking(models.Model):
     )
 
     booking_source = models.CharField(
-        max_length=12,
-        choices=BookingSource.choices,
-        default=BookingSource.OTHER,
+        max_length=100,
+        default=DEFAULT_SOURCE,
     )
 
     special_requests = models.TextField(blank=True)

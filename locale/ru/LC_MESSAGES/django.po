@@ -808,5 +808,8 @@ msgstr ""
 msgid "calculated automatically, you can change it"
 msgstr "считается автоматически, можно изменить"
 
+msgid "Visible only to staff."
+msgstr "Видны только сотрудникам, гостю не показываются."
+
 #~ msgid "Entire glamping unit"
 #~ msgstr "Комната целиком"

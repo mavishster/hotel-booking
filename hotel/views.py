@@ -340,10 +340,9 @@ def reports(request):
         .annotate(total=Count("id"))
         .order_by("-total", "booking_source")
     )
-    source_labels = dict(Booking.BookingSource.choices)
     booking_sources = [
         {
-            "label": source_labels.get(row["booking_source"], row["booking_source"]),
+            "label": row["booking_source"],
             "count": row["total"],
         }
         for row in source_counts

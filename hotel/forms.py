@@ -1,7 +1,15 @@
 
 from django import forms
 
-from .models import Bed, Booking, DietaryOption, Payment, Room
+from .models import (
+    Bed,
+    Booking,
+    BookingSourceOption,
+    DietaryOption,
+    Payment,
+    Room,
+    booking_source_choices,
+)
 from .services import validate_booking
 from django.utils.translation import gettext_lazy as _
 
@@ -44,9 +52,9 @@ class BookingForm(forms.ModelForm):
         label=_("Dietary requirements"),
     )
     booking_source = forms.ChoiceField(
-        choices=Booking.BookingSource.choices,
-        required=False,
-        label="Источник бронирования",
+        choices=[],
+        required=True,
+        label=_("Booking source"),
     )
     cancellation_reason = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 3}))
     prepayment_amount = forms.DecimalField(
@@ -88,6 +96,7 @@ class BookingForm(forms.ModelForm):
             "status",
             "cancellation_reason",
             "special_requests",
+            "internal_notes",
             "breakfast_count",
             "lunch_count",
             "dinner_count",
@@ -99,6 +108,8 @@ class BookingForm(forms.ModelForm):
             "check_in": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
             "check_out": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
             "children_ages": forms.HiddenInput(),
+            "special_requests": forms.Textarea(attrs={"rows": 2}),
+            "internal_notes": forms.Textarea(attrs={"rows": 2}),
         }
 
     def __init__(self, *args, **kwargs):
@@ -142,6 +153,15 @@ class BookingForm(forms.ModelForm):
                 if choice[0] != Booking.BookingMode.BED
             ]
         self.has_beds = bool(self.bed_rooms)
+
+        # Источники бронирования — из справочника в администрировании.
+        current_source = self.instance.booking_source if self.instance.pk else None
+        self.fields["booking_source"].choices = [
+            ("", _("Select an option")),
+            *booking_source_choices(current_source),
+        ]
+        if not self.instance.pk:
+            self.fields["booking_source"].initial = BookingSourceOption.default_name()
 
         # Особенности питания — из справочника в администрировании.
         options = [o.name for o in DietaryOption.objects.filter(is_active=True)]

@@ -3,7 +3,18 @@ from django import forms
 from django.contrib import admin
 from django.http import JsonResponse
 from django.urls import path, reverse
-from .models import Bed, Booking, DietaryOption, Payment, RatePlan, RateRule, Room, RoomType
+from .models import (
+    Bed,
+    Booking,
+    BookingSourceOption,
+    DietaryOption,
+    Payment,
+    RatePlan,
+    RateRule,
+    Room,
+    RoomType,
+    booking_source_choices,
+)
 from .services import save_booking_safely, validate_booking
 
 
@@ -12,6 +23,13 @@ admin.site.register(Room)
 admin.site.register(Bed)
 admin.site.register(RatePlan)
 admin.site.register(RateRule)
+
+
+@admin.register(BookingSourceOption)
+class BookingSourceOptionAdmin(admin.ModelAdmin):
+    list_display = ("name", "is_active", "is_default", "sort_order")
+    list_editable = ("is_active", "is_default", "sort_order")
+    search_fields = ("name",)
 
 
 @admin.register(DietaryOption)
@@ -47,9 +65,9 @@ class BookingAdminForm(forms.ModelForm):
     )
 
     booking_source = forms.ChoiceField(
-        choices=Booking.BookingSource.choices,
+        choices=[],
         required=False,
-        initial=Booking.BookingSource.OTHER,
+        initial=Booking.DEFAULT_SOURCE,
         label="Источник бронирования",
     )
     class Meta:
@@ -58,6 +76,8 @@ class BookingAdminForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        current_source = self.instance.booking_source if self.instance.pk else None
+        self.fields["booking_source"].choices = booking_source_choices(current_source)
 
         self.fields["room"].widget.attrs["data-bed-options-url"] = reverse(
             "admin:hotel_booking_bed_options"
@@ -86,7 +106,7 @@ class BookingAdminForm(forms.ModelForm):
             cleaned_data["children_count"] = 0
 
         if not cleaned_data.get("booking_source"):
-            cleaned_data["booking_source"] = Booking.BookingSource.OTHER
+            cleaned_data["booking_source"] = Booking.DEFAULT_SOURCE
 
         beds = cleaned_data.get("beds")
         if all(cleaned_data.get(field) is not None for field in (

@@ -505,7 +505,7 @@ class BookingListStatusTests(TestCase):
                 "adults_count": "1",
                 "children_count": "0",
                 "children_ages": "[]",
-                "booking_source": Booking.BookingSource.OTHER,
+                "booking_source": Booking.DEFAULT_SOURCE,
                 "status": Booking.Status.CHECKED_OUT,
                 "cancellation_reason": "",
                 "special_requests": "",
@@ -595,7 +595,7 @@ class ManualTotalPriceTests(TestCase):
             "children_count": 0,
             "children_ages": "[]",
             "status": "CONFIRMED",
-            "booking_source": "PHONE",
+            "booking_source": "Телефон",
             "dietary_requirements": [],
         }
         data.update(extra)
@@ -710,7 +710,7 @@ class PrepaymentAndPaymentsTests(TestCase):
             "guest_name": "Гость", "room": self.room.pk, "booking_mode": "ROOM",
             "check_in": "2026-10-20", "check_out": "2026-10-21",
             "adults_count": 2, "children_count": 0, "children_ages": "[]",
-            "status": "CONFIRMED", "booking_source": "PHONE",
+            "status": "CONFIRMED", "booking_source": "Телефон",
         }
         data.update(extra)
         return data
@@ -889,3 +889,79 @@ class BookingFormOptionsTests(TestCase):
         )
         names = [value for value, _label in BookingForm(instance=booking).fields["dietary_requirements"].choices]
         self.assertIn("Халяль", names)
+
+
+class BookingSourceFieldTests(TestCase):
+    def setUp(self):
+        user = get_user_model().objects.create_user("src", password="pass-12345")
+        self.client.force_login(user)
+        room_type = RoomType.objects.create(name="Burnhouse", capacity=3)
+        self.room = Room.objects.create(room_type=room_type, number="B1")
+        plan = RatePlan.objects.create(name="B", booking_mode="ROOM", room_type=room_type)
+        RateRule.objects.create(rate_plan=plan, name="Базовая", is_base=True, price=Decimal("2500"))
+
+    def data(self, **extra):
+        data = {
+            "guest_name": "Гость", "room": self.room.pk, "booking_mode": "ROOM",
+            "check_in": "2026-10-20", "check_out": "2026-10-21",
+            "adults_count": 1, "children_count": 0, "children_ages": "[]", "status": "CONFIRMED",
+        }
+        data.update(extra)
+        return data
+
+    def test_form_shows_source_email_requests_notes(self):
+        page = self.client.get(reverse("booking_create"))
+        for name in ("booking_source", "guest_email", "special_requests", "internal_notes"):
+            self.assertContains(page, f'name="{name}"')
+
+    def test_source_is_required_and_saved(self):
+        response = self.client.post(reverse("booking_create"), self.data())
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Booking.objects.exists())
+        self.client.post(reverse("booking_create"), self.data(
+            booking_source="WhatsApp", internal_notes="VIP", special_requests="Поздний заезд",
+        ))
+        booking = Booking.objects.get()
+        self.assertEqual(booking.booking_source, "WhatsApp")
+        self.assertEqual(booking.internal_notes, "VIP")
+        self.assertEqual(booking.special_requests, "Поздний заезд")
+
+
+class BookingSourceAdminListTests(TestCase):
+    def test_sources_come_from_admin_and_default_is_preselected(self):
+        from .models import BookingSourceOption
+        names = [v for v, _l in BookingForm().fields["booking_source"].choices]
+        self.assertIn("WhatsApp", names)  # seeded by migration
+        self.assertEqual(BookingForm().fields["booking_source"].initial, "")
+
+        BookingSourceOption.objects.create(name="Instagram", is_default=True)
+        form = BookingForm()
+        self.assertIn("Instagram", [v for v, _l in form.fields["booking_source"].choices])
+        self.assertEqual(form.fields["booking_source"].initial, "Instagram")
+
+    def test_only_one_default(self):
+        from .models import BookingSourceOption
+        first = BookingSourceOption.objects.get(name="Телефон")
+        first.is_default = True
+        first.save()
+        second = BookingSourceOption.objects.get(name="WhatsApp")
+        second.is_default = True
+        second.save()
+        self.assertEqual(
+            list(BookingSourceOption.objects.filter(is_default=True).values_list("name", flat=True)),
+            ["WhatsApp"],
+        )
+
+    def test_hidden_source_kept_on_existing_booking(self):
+        from .models import BookingSourceOption
+        room_type = RoomType.objects.create(name="Burnhouse", capacity=3)
+        room = Room.objects.create(room_type=room_type, number="B1")
+        BookingSourceOption.objects.filter(name="Сайт").update(is_active=False)
+        booking = Booking.objects.create(
+            room=room, booking_mode=Booking.BookingMode.ROOM,
+            check_in=date(2026, 12, 11), check_out=date(2026, 12, 12),
+            adults_count=1, booking_source="Сайт",
+        )
+        names = [v for v, _l in BookingForm(instance=booking).fields["booking_source"].choices]
+        self.assertIn("Сайт", names)
+        self.assertNotIn("Сайт", [v for v, _l in BookingForm().fields["booking_source"].choices])

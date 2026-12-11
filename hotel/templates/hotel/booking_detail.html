@@ -22,7 +22,7 @@
         <div class="item"><strong>{% trans "Email" %}</strong>{{ booking.guest_email|default:"—" }}</div>
         <div class="item"><strong>{% trans "Total amount" %}</strong>{% if booking.total_price is not None %}{{ booking.total_price|floatformat:"-2g" }} KGS{% if booking.price_overridden %} ({% trans "set manually" %}{% if booking.calculated_price is not None %}, {% trans "by rate" %}: {{ booking.calculated_price|floatformat:"-2g" }} KGS{% endif %}){% endif %}{% else %}—{% endif %}</div>
         <div class="item"><strong>{% trans "Phone" %}</strong>{{ booking.guest_phone|default:"—" }}</div>
-        <div class="item"><strong>{% trans "Booking source" %}</strong>{{ booking.get_booking_source_display }}</div>
+        <div class="item"><strong>{% trans "Booking source" %}</strong>{{ booking.booking_source }}</div>
         <div class="item"><strong>{% trans "Special requests" %}</strong>{{ booking.special_requests|default:"—" }}</div>
         <div class="item"><strong>{% trans "Internal notes" %}</strong>{{ booking.internal_notes|default:"—" }}</div>
         <div class="item"><strong>{% trans "Created by" %}</strong>{{ booking.created_by|default:"—" }}</div>
