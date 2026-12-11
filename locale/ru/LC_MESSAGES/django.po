@@ -737,5 +737,42 @@ msgstr "Оплачено полностью"
 msgid "Overpaid"
 msgstr "Переплата"
 
+msgid "Delete booking"
+msgstr "Удалить бронь"
+
+msgid "Delete booking?"
+msgstr "Удалить бронь?"
+
+msgid "Delete payment"
+msgstr "Удалить оплату"
+
+msgid "Delete this payment?"
+msgstr "Удалить эту оплату?"
+
+msgid "Record this payment?"
+msgstr "Записать эту оплату?"
+
+msgid "Payment deleted."
+msgstr "Оплата удалена."
+
+msgid "guest"
+msgstr "гостя"
+
+msgid "Booking for %(guest)s deleted."
+msgstr "Бронь (%(guest)s) удалена."
+
+msgid ""
+"This cannot be undone. If the guest simply cancelled, it is better to change"
+" the status to Cancelled — the booking will stay in the history."
+msgstr ""
+"Это действие нельзя отменить. Если гость просто отказался, лучше поменять "
+"статус на «Отменено» — бронь останется в истории."
+
+msgid "%(counter)s payment for this booking will also be deleted."
+msgid_plural "%(counter)s payments for this booking will also be deleted."
+msgstr[0] "Вместе с бронью будет удалена %(counter)s оплата."
+msgstr[1] "Вместе с бронью будут удалены %(counter)s оплаты."
+msgstr[2] "Вместе с бронью будут удалены %(counter)s оплат."
+
 #~ msgid "Entire glamping unit"
 #~ msgstr "Комната целиком"

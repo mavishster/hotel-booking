@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="{{ LANGUAGE_CODE }}">
+<head>
+    {% load i18n %}
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% trans "Delete booking" %}</title>
+    <style>
+        body{margin:0;background:#f5f7fb;color:#182230;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.container{max-width:560px;margin:60px auto;padding:0 18px}.card{background:#fff;border:1px solid #e7eaf0;border-radius:14px;padding:26px}h1{margin:0 0 12px;font-size:24px}dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;margin:18px 0}dt{color:#667085}dd{margin:0}.warning{padding:12px 14px;border-radius:9px;background:#fef3f2;color:#b42318;margin:16px 0}.hint{color:#667085;font-size:14px}.actions{display:flex;gap:10px;margin-top:22px}.button{padding:11px 15px;border-radius:8px;text-decoration:none;font-weight:600;font-size:15px;cursor:pointer;border:1px solid #d0d5dd;background:#fff;color:#344054}.button.danger{background:#d92d20;border-color:#d92d20;color:#fff}
+    </style>
+</head>
+<body><main class="container"><article class="card">
+    <h1>{% trans "Delete booking?" %}</h1>
+    <dl>
+        <dt>{% trans "Guest" %}</dt><dd>{{ booking.guest_name|default:"—" }}{% if booking.guest_phone %} · {{ booking.guest_phone }}{% endif %}</dd>
+        <dt>{% trans "Room" %}</dt><dd>{{ booking.room.number }}</dd>
+        <dt>{% trans "Check-in" %}</dt><dd>{{ booking.check_in|date:"d.m.Y" }}</dd>
+        <dt>{% trans "Check-out" %}</dt><dd>{{ booking.check_out|date:"d.m.Y" }}</dd>
+        <dt>{% trans "Total amount" %}</dt><dd>{% if booking.total_price is not None %}{{ booking.total_price|floatformat:"-2g" }} KGS{% else %}—{% endif %}</dd>
+    </dl>
+    {% if payments_count %}
+    <p class="warning">{% blocktrans count counter=payments_count %}{{ counter }} payment for this booking will also be deleted.{% plural %}{{ counter }} payments for this booking will also be deleted.{% endblocktrans %}</p>
+    {% endif %}
+    <p class="hint">{% trans "This cannot be undone. If the guest simply cancelled, it is better to change the status to Cancelled — the booking will stay in the history." %}</p>
+    <form method="post" class="actions">
+        {% csrf_token %}
+        <a class="button" href="{% url 'booking_detail' booking.id %}">{% trans "Cancel" %}</a>
+        <button class="button danger" type="submit">{% trans "Delete booking" %}</button>
+    </form>
+</article></main></body></html>

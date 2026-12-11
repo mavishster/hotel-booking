@@ -3,7 +3,7 @@ import calendar
 from datetime import date, timedelta
 from decimal import Decimal
 
-from django.contrib.auth.decorators import login_required
+from django.contrib.auth.decorators import login_required, permission_required
 from django.contrib.auth.views import LoginView, LogoutView
 from django.db.models import Count, Q, Sum
 from django.views.decorators.http import require_POST
@@ -428,7 +428,6 @@ def booking_detail(request, booking_id):
         "money": money,
         "payments": sorted(booking.payments.all(), key=lambda p: p.created_at),
         "payment_methods": Payment.Method.choices,
-        "suggested_payment": money["balance"] if money["balance"] > 0 else "",
         "allowed_statuses": booking.STATUS_TRANSITIONS.get(booking.status, set()),
         "status_choices": Booking.Status.choices,
     })
@@ -581,3 +580,34 @@ def booking_add_payment(request, booking_id):
     )
     messages.success(request, _("Payment recorded."))
     return redirect("booking_detail", booking_id=booking.pk)
+
+
+@login_required
+@permission_required("hotel.delete_booking", raise_exception=True)
+def booking_delete(request, booking_id):
+    """Удаление брони вместе с её оплатами (только для администраторов)."""
+    from django.db import transaction
+
+    booking = get_object_or_404(Booking.objects.select_related("room"), pk=booking_id)
+    if request.method == "POST":
+        guest = booking.guest_name or _("guest")
+        with transaction.atomic():
+            booking.payments.all().delete()
+            booking.delete()
+        messages.success(request, _("Booking for %(guest)s deleted.") % {"guest": guest})
+        return redirect("booking_list")
+    return render(request, "hotel/booking_confirm_delete.html", {
+        "booking": booking,
+        "payments_count": booking.payments.count(),
+    })
+
+
+@login_required
+@permission_required("hotel.delete_payment", raise_exception=True)
+@require_POST
+def payment_delete(request, payment_id):
+    payment = get_object_or_404(Payment, pk=payment_id)
+    booking_id = payment.booking_id
+    payment.delete()
+    messages.success(request, _("Payment deleted."))
+    return redirect("booking_detail", booking_id=booking_id)

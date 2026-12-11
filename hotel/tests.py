@@ -745,7 +745,7 @@ class PrepaymentAndPaymentsTests(TestCase):
         self.client.post(reverse("booking_create"), self.post_data(prepayment_amount="1000"))
         booking = Booking.objects.get()
         detail = self.client.get(reverse("booking_detail", args=[booking.pk]))
-        self.assertContains(detail, 'value="4000.00"')
+        self.assertContains(detail, 'placeholder="Остаток: 4000"')
         self.client.post(reverse("booking_add_payment", args=[booking.pk]), {"amount": "4000", "method": "CASH"})
         self.assertEqual(booking.payment_summary()["balance"], Decimal("0.00"))
         page = self.client.get(reverse("booking_list"))
@@ -805,3 +805,49 @@ class EditFormOtherPaymentsTests(TestCase):
         Payment.objects.create(booking=booking, amount=Decimal("2500.00"))
         response = self.client.get(reverse("booking_edit", args=[booking.pk]))
         self.assertContains(response, 'data-other-paid="2500.00"')
+
+
+class DeleteBookingAndPaymentTests(TestCase):
+    def setUp(self):
+        room_type = RoomType.objects.create(name="Burnhouse", capacity=3)
+        room = Room.objects.create(room_type=room_type, number="B1")
+        self.booking = Booking.objects.create(
+            room=room, booking_mode=Booking.BookingMode.ROOM,
+            check_in=date(2026, 12, 11), check_out=date(2026, 12, 12),
+            adults_count=1, total_price=Decimal("2500.00"), guest_name="gul",
+        )
+        self.payment = Payment.objects.create(booking=self.booking, amount=Decimal("2500.00"))
+        self.admin = get_user_model().objects.create_superuser("boss", password="pass-12345")
+        self.worker = get_user_model().objects.create_user("worker", password="pass-12345")
+
+    def test_regular_user_cannot_delete_or_see_buttons(self):
+        self.client.force_login(self.worker)
+        detail = self.client.get(reverse("booking_detail", args=[self.booking.pk]))
+        self.assertNotContains(detail, reverse("booking_delete", args=[self.booking.pk]))
+        self.assertNotContains(detail, reverse("payment_delete", args=[self.payment.pk]))
+        self.assertEqual(self.client.post(reverse("booking_delete", args=[self.booking.pk])).status_code, 403)
+        self.assertEqual(self.client.post(reverse("payment_delete", args=[self.payment.pk])).status_code, 403)
+        self.assertTrue(Booking.objects.exists())
+
+    def test_admin_deletes_payment(self):
+        self.client.force_login(self.admin)
+        self.client.post(reverse("payment_delete", args=[self.payment.pk]))
+        self.assertFalse(Payment.objects.exists())
+        self.assertEqual(self.booking.payment_summary()["balance"], Decimal("2500.00"))
+
+    def test_admin_deletes_booking_with_payments_after_confirmation(self):
+        self.client.force_login(self.admin)
+        confirm = self.client.get(reverse("booking_delete", args=[self.booking.pk]))
+        self.assertContains(confirm, "gul")
+        self.assertTrue(Booking.objects.exists())
+        response = self.client.post(reverse("booking_delete", args=[self.booking.pk]), follow=True)
+        self.assertRedirects(response, reverse("booking_list"))
+        self.assertFalse(Booking.objects.exists())
+        self.assertFalse(Payment.objects.exists())
+
+    def test_payment_amount_is_not_prefilled(self):
+        self.payment.delete()
+        self.client.force_login(self.worker)
+        detail = self.client.get(reverse("booking_detail", args=[self.booking.pk])).content.decode()
+        self.assertIn('name="amount"', detail)
+        self.assertNotIn('value="2500.00"', detail)
