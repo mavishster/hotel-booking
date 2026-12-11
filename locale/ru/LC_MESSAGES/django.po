@@ -575,12 +575,6 @@ msgstr "Просмотр брони"
 msgid "Total bookings"
 msgstr "Всего"
 
-msgid "adults (short)"
-msgstr "взр."
-
-msgid "children (short)"
-msgstr "дет."
-
 msgid "Date"
 msgstr "Дата"
 
@@ -616,6 +610,108 @@ msgstr "Банковский перевод"
 
 msgid "Online"
 msgstr "Онлайн"
+
+msgid "%(counter)s adult"
+msgid_plural "%(counter)s adults"
+msgstr[0] "%(counter)s взрослый"
+msgstr[1] "%(counter)s взрослых"
+msgstr[2] "%(counter)s взрослых"
+
+msgid "%(counter)s child"
+msgid_plural "%(counter)s children"
+msgstr[0] "%(counter)s ребёнок"
+msgstr[1] "%(counter)s ребёнка"
+msgstr[2] "%(counter)s детей"
+
+msgid "Add active rooms to see availability."
+msgstr "Добавьте активные номера, чтобы видеть занятость."
+
+msgid "Add booking"
+msgstr "Добавить бронь"
+
+msgid "All bookings"
+msgstr "Все бронирования"
+
+msgid "Back to calendar"
+msgstr "К календарю"
+
+msgid "Bed"
+msgstr "Место"
+
+msgid "Booked"
+msgstr "Занято"
+
+msgid "Booking calendar"
+msgstr "Календарь бронирований"
+
+msgid "Booking details"
+msgstr "Детали бронирования"
+
+msgid "Booking source"
+msgstr "Источник бронирования"
+
+msgid "Cancellation reason"
+msgstr "Причина отмены"
+
+msgid "Cancellation reason (required for cancellation)"
+msgstr "Причина отмены (обязательна при отмене)"
+
+msgid "Change booking status"
+msgstr "Изменить статус бронирования"
+
+msgid "Change status"
+msgstr "Изменить статус"
+
+msgid "Check-out day is available"
+msgstr "День выезда свободен"
+
+msgid "Created by"
+msgstr "Создал"
+
+msgid "Email"
+msgstr "Эл. почта"
+
+msgid ""
+"Enter the age of each child in JSON format, for example [4, 7]. The first "
+"child under 7 years old stays free of charge; other children up to and "
+"including 12 years old are charged 50% of the rate."
+msgstr ""
+"Укажите возраст каждого ребёнка в квадратных скобках через запятую, например"
+" [4, 7]. Первый ребёнок до 7 лет — бесплатно; остальные дети до 12 лет "
+"включительно — 50% цены; дети старше 12 лет — полная цена."
+
+msgid "Free"
+msgstr "Свободно"
+
+msgid "Internal notes"
+msgstr "Внутренние заметки"
+
+msgid "Next month"
+msgstr "Следующий месяц"
+
+msgid "Previous month"
+msgstr "Предыдущий месяц"
+
+msgid "Room occupancy by day"
+msgstr "Занятость номеров по дням"
+
+msgid "Save changes"
+msgstr "Сохранить изменения"
+
+msgid "Special requests"
+msgstr "Особые пожелания"
+
+msgid "Total"
+msgstr "Итого"
+
+msgid "Update status"
+msgstr "Обновить статус"
+
+msgid "Booking status updated."
+msgstr "Статус бронирования обновлён."
+
+msgid "Booking updated."
+msgstr "Бронирование обновлено."
 
 #~ msgid "Entire glamping unit"
 #~ msgstr "Комната целиком"

@@ -18,9 +18,9 @@
         <div class="item"><strong>{% trans "Check-in" %}</strong>{{ booking.check_in|date:"d M Y" }}</div>
         <div class="item"><strong>{% trans "Check-out" %}</strong>{{ booking.check_out|date:"d M Y" }}</div>
         <div class="item"><strong>{% trans "Guest" %}</strong>{{ booking.guest_name|default:"—" }} · {{ booking.guest_phone|default:"—" }}</div>
-        <div class="item"><strong>{% trans "Guests" %}</strong>{{ booking.adults_count }} {% trans "adults" %}{% if booking.children_count %}, {{ booking.children_count }} {% trans "children" %}{% endif %}</div>
+        <div class="item"><strong>{% trans "Guests" %}</strong>{% blocktrans count counter=booking.adults_count %}{{ counter }} adult{% plural %}{{ counter }} adults{% endblocktrans %}{% if booking.children_count %}, {% blocktrans count counter=booking.children_count %}{{ counter }} child{% plural %}{{ counter }} children{% endblocktrans %}{% endif %}</div>
         <div class="item"><strong>{% trans "Email" %}</strong>{{ booking.guest_email|default:"—" }}</div>
-        <div class="item"><strong>{% trans "Total" %}</strong>{% if booking.total_price is not None %}{{ booking.total_price }} KGS{% if booking.price_overridden %} ({% trans "set manually" %}{% if booking.calculated_price is not None %}, {% trans "by rate" %}: {{ booking.calculated_price }} KGS{% endif %}){% endif %}{% else %}—{% endif %}</div>
+        <div class="item"><strong>{% trans "Total amount" %}</strong>{% if booking.total_price is not None %}{{ booking.total_price|floatformat:"-2g" }} KGS{% if booking.price_overridden %} ({% trans "set manually" %}{% if booking.calculated_price is not None %}, {% trans "by rate" %}: {{ booking.calculated_price|floatformat:"-2g" }} KGS{% endif %}){% endif %}{% else %}—{% endif %}</div>
         <div class="item"><strong>{% trans "Phone" %}</strong>{{ booking.guest_phone|default:"—" }}</div>
         <div class="item"><strong>{% trans "Booking source" %}</strong>{{ booking.get_booking_source_display }}</div>
         <div class="item"><strong>{% trans "Special requests" %}</strong>{{ booking.special_requests|default:"—" }}</div>

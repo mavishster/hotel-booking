@@ -425,7 +425,7 @@ def booking_change_status(request, booking_id):
             for message in error.messages:
                 messages.error(request, message)
         else:
-            messages.success(request, "Booking status updated.")
+            messages.success(request, _("Booking status updated."))
     else:
         return redirect("booking_detail", booking_id=booking.pk)
     return redirect("booking_detail", booking_id=booking.pk)
@@ -454,7 +454,7 @@ def booking_edit(request, booking_id):
                         for message in errors:
                             form.add_error(field if field in form.fields else None, message)
                 else:
-                    messages.success(request, "Бронирование обновлено.")
+                    messages.success(request, _("Booking updated."))
                     return redirect("booking_detail", booking_id=booking.pk)
     else:
         form = BookingForm(instance=booking)

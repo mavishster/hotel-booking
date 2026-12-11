@@ -471,7 +471,7 @@
                                 <td>{{ booking.check_in|date:"d.m.Y" }}</td>
                                 <td>{{ booking.check_out|date:"d.m.Y" }}</td>
                                 <td>
-                                    {{ booking.adults_count }} {% trans "adults (short)" %}{% if booking.children_count %}, {{ booking.children_count }} {% trans "children (short)" %}{% endif %}
+                                    {% blocktrans count counter=booking.adults_count %}{{ counter }} adult{% plural %}{{ counter }} adults{% endblocktrans %}{% if booking.children_count %}<br>{% blocktrans count counter=booking.children_count %}{{ counter }} child{% plural %}{{ counter }} children{% endblocktrans %}{% endif %}
                                 </td>
                                 <td class="num">
                                     {% if booking.total_price is not None %}{{ booking.total_price|floatformat:"-2g" }}{% else %}<span class="muted">—</span>{% endif %}
