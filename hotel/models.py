@@ -366,6 +366,14 @@ class Booking(models.Model):
     breakfast_count = models.PositiveSmallIntegerField(default=0)
     lunch_count = models.PositiveSmallIntegerField(default=0)
     dinner_count = models.PositiveSmallIntegerField(default=0)
+    lunch_price = models.DecimalField(
+        max_digits=10, decimal_places=2, default=0,
+        help_text="Цена одного обеда",
+    )
+    dinner_price = models.DecimalField(
+        max_digits=10, decimal_places=2, default=0,
+        help_text="Цена одного ужина",
+    )
 
     dietary_requirements = models.JSONField(default=list, blank=True)
     allergies = models.TextField(blank=True)
@@ -497,6 +505,14 @@ class Booking(models.Model):
             "balance": total - paid,
             "last_paid_at": last_paid_at,
         }
+
+    @property
+    def meals_total(self):
+        from decimal import Decimal
+        return (
+            (self.lunch_price or Decimal("0")) * (self.lunch_count or 0)
+            + (self.dinner_price or Decimal("0")) * (self.dinner_count or 0)
+        )
 
     @property
     def guest_count(self):

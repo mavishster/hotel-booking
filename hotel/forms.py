@@ -100,6 +100,8 @@ class BookingForm(forms.ModelForm):
             "breakfast_count",
             "lunch_count",
             "dinner_count",
+            "lunch_price",
+            "dinner_price",
             "dietary_requirements",
             "allergies",
             "meal_notes",
@@ -110,6 +112,8 @@ class BookingForm(forms.ModelForm):
             "children_ages": forms.HiddenInput(),
             "special_requests": forms.Textarea(attrs={"rows": 2}),
             "allergies": forms.Textarea(attrs={"rows": 2}),
+            "lunch_price": forms.NumberInput(attrs={"min": 0, "step": "any"}),
+            "dinner_price": forms.NumberInput(attrs={"min": 0, "step": "any"}),
             "meal_notes": forms.Textarea(attrs={"rows": 2}),
             "internal_notes": forms.Textarea(attrs={"rows": 2}),
         }
@@ -117,6 +121,8 @@ class BookingForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         
         super().__init__(*args, **kwargs)
+        for name in ("lunch_price", "dinner_price"):
+            self.fields[name].required = False
         if self.instance.pk and self.instance.price_overridden:
             self.fields["manual_total_price"].initial = self.instance.total_price
         if self.instance.pk:
@@ -203,6 +209,7 @@ class BookingForm(forms.ModelForm):
     def apply_price(self, booking, calculated_total):
         """Сохраняет расчётную цену и, если указан, ручной итог."""
         manual_total = self.cleaned_data.get("manual_total_price")
+        calculated_total = calculated_total + booking.meals_total
         booking.calculated_price = calculated_total
         if manual_total is not None:
             booking.total_price = manual_total
@@ -235,6 +242,18 @@ class BookingForm(forms.ModelForm):
                 )
         elif prepayment:
             prepayment.delete()
+
+    def clean_lunch_price(self):
+        value = self.cleaned_data.get("lunch_price") or 0
+        if value < 0:
+            raise forms.ValidationError(_("Price cannot be negative."))
+        return value
+
+    def clean_dinner_price(self):
+        value = self.cleaned_data.get("dinner_price") or 0
+        if value < 0:
+            raise forms.ValidationError(_("Price cannot be negative."))
+        return value
 
     def clean_breakfast_count(self):
         return self.cleaned_data.get("breakfast_count") or 0

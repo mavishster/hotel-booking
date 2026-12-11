@@ -293,6 +293,30 @@
             font-size: 18px;
         }
 
+        .meal-prices {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+
+        .meal-price label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: bold;
+            font-size: 14px;
+        }
+
+        .price-table tr.meal-row td {
+            color: #475467;
+        }
+
+        @media (max-width: 600px) {
+            .meal-prices {
+                grid-template-columns: 1fr;
+            }
+        }
+
         .price-label-gap {
             margin-top: 18px;
         }
@@ -624,6 +648,18 @@
                             <dt>{% trans "Guests" %}</dt><dd id="price-guests"></dd>
                             <dt>{% trans "Meals" %}</dt><dd id="price-meals"></dd>
                         </dl>
+                        <div class="meal-prices" id="meal-prices" hidden>
+                            <div class="meal-price" id="lunch-price-row" hidden>
+                                <label for="{{ form.lunch_price.id_for_label }}">{% trans "Lunch price (each)" %}</label>
+                                <div class="price-input">{{ form.lunch_price }}<span>KGS</span></div>
+                                {% for error in form.lunch_price.errors %}<div class="errors">{{ error }}</div>{% endfor %}
+                            </div>
+                            <div class="meal-price" id="dinner-price-row" hidden>
+                                <label for="{{ form.dinner_price.id_for_label }}">{% trans "Dinner price (each)" %}</label>
+                                <div class="price-input">{{ form.dinner_price }}<span>KGS</span></div>
+                                {% for error in form.dinner_price.errors %}<div class="errors">{{ error }}</div>{% endfor %}
+                            </div>
+                        </div>
                         <table class="price-table" id="price-table" hidden>
                             <thead>
                                 <tr>
@@ -635,7 +671,7 @@
                             <tbody id="price-rows"></tbody>
                             <tfoot>
                                 <tr>
-                                    <th colspan="2">{% trans "Total by rate" %}</th>
+                                    <th colspan="2">{% trans "Total" %}</th>
                                     <th class="num" id="price-total"></th>
                                 </tr>
                             </tfoot>
@@ -950,8 +986,26 @@
                     });
                     rows.appendChild(tr);
                 });
-                el("price-total").textContent = money(data.total);
-                calculatedTotal = Number(data.total);
+                const lunchPrice = Number(fieldValue("lunch_price") || 0);
+                const dinnerPrice = Number(fieldValue("dinner_price") || 0);
+                let mealsTotal = 0;
+                [[l, lunchPrice, L.lunches], [d, dinnerPrice, L.dinners]].forEach(([count, price, label]) => {
+                    if (!count || !price) return;
+                    const amount = count * price;
+                    mealsTotal += amount;
+                    const tr = document.createElement("tr");
+                    tr.className = "meal-row";
+                    [label, count + " × " + money(price), money(amount)].forEach((text, i) => {
+                        const td = document.createElement("td");
+                        td.textContent = text;
+                        if (i === 2) td.className = "num";
+                        tr.appendChild(td);
+                    });
+                    rows.appendChild(tr);
+                });
+                const total = Number(data.total) + mealsTotal;
+                el("price-total").textContent = money(total);
+                calculatedTotal = total;
                 updateDiscount();
             }
 
@@ -972,7 +1026,16 @@
                 }
             }
 
+            function updateMealInputs() {
+                const lunches = Number(fieldValue("lunch_count") || 0);
+                const dinners = Number(fieldValue("dinner_count") || 0);
+                el("lunch-price-row").hidden = !lunches;
+                el("dinner-price-row").hidden = !dinners;
+                el("meal-prices").hidden = !lunches && !dinners;
+            }
+
             function schedule() {
+                updateMealInputs();
                 clearTimeout(timer);
                 timer = setTimeout(refresh, 300);
             }
@@ -984,6 +1047,7 @@
             form.addEventListener("change", (event) => {
                 if (event.target !== manual && event.target !== prepayment && event.target.name !== "prepayment_method") schedule();
             });
+            updateMealInputs();
             refresh();
         })();
     </script>

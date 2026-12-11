@@ -965,3 +965,47 @@ class BookingSourceAdminListTests(TestCase):
         names = [v for v, _l in BookingForm(instance=booking).fields["booking_source"].choices]
         self.assertIn("Сайт", names)
         self.assertNotIn("Сайт", [v for v, _l in BookingForm().fields["booking_source"].choices])
+
+
+class MealPricesTests(TestCase):
+    def setUp(self):
+        user = get_user_model().objects.create_user("meals", password="pass-12345")
+        self.client.force_login(user)
+        room_type = RoomType.objects.create(name="Burnhouse", capacity=3)
+        self.room = Room.objects.create(room_type=room_type, number="B1")
+        plan = RatePlan.objects.create(
+            name="B", booking_mode="ROOM", pricing_mode="PER_PERSON", room_type=room_type,
+        )
+        RateRule.objects.create(rate_plan=plan, name="Базовая", is_base=True, price=Decimal("2500"))
+
+    def data(self, **extra):
+        data = {
+            "guest_name": "Гость", "room": self.room.pk, "booking_mode": "ROOM",
+            "check_in": "2026-10-20", "check_out": "2026-10-21", "booking_source": "Телефон",
+            "adults_count": 2, "children_count": 0, "children_ages": "[]", "status": "CONFIRMED",
+        }
+        data.update(extra)
+        return data
+
+    def test_lunches_and_dinners_added_to_total(self):
+        self.client.post(reverse("booking_create"), self.data(
+            lunch_count=2, lunch_price="500", dinner_count=2, dinner_price="700",
+        ))
+        booking = Booking.objects.get()
+        # 2 × 2500 + 2 × 500 + 2 × 700
+        self.assertEqual(booking.total_price, Decimal("7400.00"))
+        self.assertEqual(booking.calculated_price, Decimal("7400.00"))
+        detail = self.client.get(reverse("booking_detail", args=[booking.pk]))
+        self.assertContains(detail, "× 500 KGS")
+
+    def test_manual_total_still_wins(self):
+        self.client.post(reverse("booking_create"), self.data(
+            lunch_count=2, lunch_price="500", manual_total_price="5500",
+        ))
+        booking = Booking.objects.get()
+        self.assertEqual(booking.total_price, Decimal("5500.00"))
+        self.assertEqual(booking.calculated_price, Decimal("6000.00"))
+
+    def test_no_meal_prices_keeps_old_behaviour(self):
+        self.client.post(reverse("booking_create"), self.data(lunch_count=2))
+        self.assertEqual(Booking.objects.get().total_price, Decimal("5000.00"))

@@ -835,5 +835,14 @@ msgstr "Пароль"
 msgid "%(occupied)s of %(available)s inventory unit-nights occupied"
 msgstr "Занято %(occupied)s из %(available)s место-ночей"
 
+msgid "Lunch price (each)"
+msgstr "Цена одного обеда"
+
+msgid "Dinner price (each)"
+msgstr "Цена одного ужина"
+
+msgid "Price cannot be negative."
+msgstr "Цена не может быть отрицательной."
+
 #~ msgid "Entire glamping unit"
 #~ msgstr "Комната целиком"
