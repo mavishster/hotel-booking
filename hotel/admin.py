@@ -18,7 +18,20 @@ from .models import (
 from .services import save_booking_safely, validate_booking
 
 
-admin.site.register(RoomType)
+
+
+@admin.register(RoomType)
+class RoomTypeAdmin(admin.ModelAdmin):
+    list_display = ("name", "capacity", "is_active")
+    actions = ["create_standard_rate_plans"]
+
+    @admin.action(description="Создать стандартные тарифы для выбранных типов")
+    def create_standard_rate_plans(self, request, queryset):
+        from .rate_setup import create_standard_plans
+
+        for room_type in queryset:
+            lines = create_standard_plans(room_type)
+            self.message_user(request, f"{room_type.name}: " + "; ".join(lines))
 admin.site.register(Room)
 admin.site.register(Bed)
 
@@ -85,6 +98,9 @@ class BookingAdminForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         current_source = self.instance.booking_source if self.instance.pk else None
         self.fields["booking_source"].choices = booking_source_choices(current_source)
+        for name in ("lunch_amount", "dinner_amount"):
+            if name in self.fields:
+                self.fields[name].required = False
 
         self.fields["room"].widget.attrs["data-bed-options-url"] = reverse(
             "admin:hotel_booking_bed_options"
@@ -111,6 +127,10 @@ class BookingAdminForm(forms.ModelForm):
 
         if cleaned_data.get("children_count") is None:
             cleaned_data["children_count"] = 0
+
+        for name in ("lunch_amount", "dinner_amount"):
+            if cleaned_data.get(name) is None:
+                cleaned_data[name] = 0
 
         if not cleaned_data.get("booking_source"):
             cleaned_data["booking_source"] = Booking.DEFAULT_SOURCE

@@ -1094,3 +1094,69 @@ class RatePlanChoiceTests(TestCase):
         self.assertEqual(response.context["meals"]["amount"], Decimal("3800.00"))
         self.assertEqual(response.context["booking_plans"][0]["label"], "Ночь с завтраком")
         self.assertContains(response, "Бронирования по тарифам")
+
+
+class StandardRatePlansTests(TestCase):
+    def setUp(self):
+        def setup(name, capacity, plan_name, mode, price):
+            room_type = RoomType.objects.create(name=name, capacity=capacity)
+            plan = RatePlan.objects.create(
+                name=plan_name, booking_mode="ROOM", pricing_mode=mode, room_type=room_type,
+            )
+            RateRule.objects.create(rate_plan=plan, name=plan_name, is_base=True, price=Decimal(price))
+            return room_type, plan
+
+        self.burn, self.burn_old = setup("Burnhouse", 3, "Трехместный Burnhouse", "PER_PERSON", "2500")
+        self.small, _ = setup("Glamping Small", 2, "Двухместный Glamping", "PER_PERSON", "2500")
+        self.big, _ = setup("Glamping Big", 4, "Четырехместный Glamping", "PER_UNIT", "10000")
+
+    def prices(self, room_type):
+        return {
+            plan.name: (plan.price_rules.get(is_base=True).price, plan.is_active, plan.includes_breakfast)
+            for plan in RatePlan.objects.filter(room_type=room_type)
+        }
+
+    def test_creates_four_plans_and_keeps_old_one(self):
+        from .rate_setup import create_standard_plans
+        for room_type in (self.burn, self.small, self.big):
+            create_standard_plans(room_type)
+        burn = self.prices(self.burn)
+        self.assertEqual(len(burn), 4)
+        self.assertEqual(burn["Ночь без завтрака"], (Decimal("2200"), True, False))
+        self.assertEqual(burn["Ночь с завтраком"], (Decimal("2500"), True, True))
+        self.assertEqual(burn["Ночь с комплексным питанием"], (Decimal("3500"), False, True))
+        self.assertEqual(burn["Ночь с комплексным питанием и кымызом"], (Decimal("4000"), False, True))
+        # old plan was renamed (same object), so existing bookings stay linked
+        self.burn_old.refresh_from_db()
+        self.assertEqual(self.burn_old.name, "Ночь с завтраком")
+        # Glamping Big is priced per unit: per-person price × capacity 4
+        big = self.prices(self.big)
+        self.assertEqual(big["Ночь с завтраком"][0], Decimal("10000"))
+        self.assertEqual(big["Ночь без завтрака"][0], Decimal("8800"))
+        self.assertEqual(big["Ночь с комплексным питанием"][0], Decimal("14000"))
+        self.assertTrue(all(p.pricing_mode == "PER_UNIT" for p in RatePlan.objects.filter(room_type=self.big)))
+
+    def test_running_twice_does_not_duplicate(self):
+        from .rate_setup import create_standard_plans
+        create_standard_plans(self.burn)
+        create_standard_plans(self.burn)
+        self.assertEqual(RatePlan.objects.filter(room_type=self.burn).count(), 4)
+        self.assertEqual(RateRule.objects.filter(rate_plan__room_type=self.burn).count(), 4)
+
+    def test_admin_action(self):
+        admin_user = get_user_model().objects.create_superuser("root", password="pass-12345")
+        self.client.force_login(admin_user)
+        response = self.client.post(reverse("admin:hotel_roomtype_changelist"), {
+            "action": "create_standard_rate_plans",
+            "_selected_action": [self.burn.pk, self.small.pk, self.big.pk],
+        }, follow=True)
+        self.assertContains(response, "создан «Ночь без завтрака»")
+        self.assertEqual(RatePlan.objects.count(), 12)
+
+    def test_command(self):
+        from io import StringIO
+        from django.core.management import call_command
+        out = StringIO()
+        call_command("create_rate_plans", stdout=out)
+        self.assertIn("Glamping Big", out.getvalue())
+        self.assertEqual(RatePlan.objects.count(), 12)
