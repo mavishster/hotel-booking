@@ -6,6 +6,7 @@ from decimal import Decimal
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView, LogoutView
 from django.db.models import Count, Q, Sum
+from django.views.decorators.http import require_POST
 from django.urls import reverse_lazy
 from django.utils import timezone
 from django.utils.translation import gettext as _
@@ -17,7 +18,35 @@ from django.core.exceptions import ValidationError
 
 from .forms import BookingForm
 
-from .services import calculate_booking_total, save_booking_safely
+import json
+
+from django.http import JsonResponse
+
+from .services import (
+    calculate_booking_breakdown,
+    calculate_booking_total,
+    save_booking_safely,
+)
+
+def _price_labels(request):
+    return {
+        "lang": (request.LANGUAGE_CODE or "ru")[:2],
+        "adults": [_("adult"), _("adults (2-4)"), _("adults")],
+        "children": [_("child"), _("children (2-4)"), _("children")],
+        "nights": [_("night"), _("nights (2-4)"), _("nights")],
+        "breakfasts": _("Breakfasts"),
+        "lunches": _("Lunches"),
+        "dinners": _("Dinners"),
+        "included": _("included"),
+        "years": _("years old"),
+        "per_unit": _("per unit"),
+        "children_surcharge": _("children surcharge"),
+        "discount": _("Discount"),
+        "markup": _("Markup"),
+        "balance": _("Balance due"),
+        "unavailable": _("Could not calculate the price. Check the connection."),
+    }
+
 
 class StaffLoginView(LoginView):
     template_name = "hotel/login.html"
@@ -104,9 +133,12 @@ def booking_list(request):
     bookings = (
         Booking.objects
         .select_related("room")
-        .prefetch_related("beds")
+        .prefetch_related("beds", "payments")
         .order_by("check_in", "room__number")
     )
+    bookings = list(bookings)
+    for booking in bookings:
+        booking.money = booking.payment_summary()
 
     return render(
         request,
@@ -327,6 +359,7 @@ def booking_create(request):
                 booking.created_by = request.user
                 try:
                     save_booking_safely(booking, form.cleaned_data["beds"])
+                    form.save_prepayment(booking)
                 except ValidationError as error:
                     for field, errors in getattr(error, "message_dict", {}).items():
                         for message in errors:
@@ -351,19 +384,24 @@ def booking_create(request):
     return render(
         request,
         "hotel/booking_form.html",
-        {"form": form},
+        {"form": form, "price_labels": _price_labels(request)},
     )
 
 
 @login_required
 def booking_detail(request, booking_id):
-    booking = (
-        Booking.objects.select_related("room")
-        .prefetch_related("beds")
-        .get(pk=booking_id)
+    booking = get_object_or_404(
+        Booking.objects.select_related("room", "room__room_type", "created_by")
+        .prefetch_related("beds", "payments"),
+        pk=booking_id,
     )
+    money = booking.payment_summary()
     return render(request, "hotel/booking_detail.html", {
         "booking": booking,
+        "money": money,
+        "payments": sorted(booking.payments.all(), key=lambda p: p.created_at),
+        "payment_methods": Payment.Method.choices,
+        "suggested_payment": money["balance"] if money["balance"] > 0 else "",
         "allowed_statuses": booking.STATUS_TRANSITIONS.get(booking.status, set()),
         "status_choices": Booking.Status.choices,
     })
@@ -410,6 +448,7 @@ def booking_edit(request, booking_id):
             else:
                 try:
                     save_booking_safely(updated_booking, form.cleaned_data["beds"])
+                    form.save_prepayment(updated_booking)
                 except ValidationError as error:
                     for field, errors in getattr(error, "message_dict", {}).items():
                         for message in errors:
@@ -422,5 +461,91 @@ def booking_edit(request, booking_id):
     return render(
         request,
         "hotel/booking_form.html",
-        {"form": form, "booking": booking},
+        {"form": form, "booking": booking, "price_labels": _price_labels(request)},
     )
+
+
+@login_required
+def booking_quote(request):
+    """Предварительный расчёт стоимости для формы брони (без сохранения)."""
+    params = request.GET
+    try:
+        room = Room.objects.select_related("room_type").get(pk=int(params.get("room")))
+        check_in = date.fromisoformat(params.get("check_in", ""))
+        check_out = date.fromisoformat(params.get("check_out", ""))
+        adults = int(params.get("adults_count") or 0)
+        ages = json.loads(params.get("children_ages") or "[]")
+        if not isinstance(ages, list) or not all(isinstance(a, int) for a in ages):
+            raise ValueError
+    except (TypeError, ValueError, Room.DoesNotExist):
+        return JsonResponse({"ok": False, "error": _("Fill in room, dates and guests to see the price.")})
+
+    if check_out <= check_in:
+        return JsonResponse({"ok": False, "error": _("Check-out must be after check-in.")})
+    if (check_out - check_in).days > 366:
+        return JsonResponse({"ok": False, "error": _("The stay is too long.")})
+
+    booking_mode = params.get("booking_mode") or Booking.BookingMode.ROOM
+    beds_count = len(params.getlist("beds"))
+    booking = Booking(
+        room=room,
+        booking_mode=booking_mode,
+        check_in=check_in,
+        check_out=check_out,
+        adults_count=adults,
+        children_count=len(ages),
+        children_ages=ages,
+    )
+    try:
+        breakdown = calculate_booking_breakdown(booking, beds_count=beds_count)
+    except ValueError as error:
+        return JsonResponse({"ok": False, "error": str(error)})
+
+    return JsonResponse({
+        "ok": True,
+        "nights_count": len(breakdown["nights"]),
+        "total": str(breakdown["total"]),
+        "nights": [
+            {
+                "date": night["date"].strftime("%d.%m.%Y"),
+                "rule": night["rule"],
+                "rate": str(night["rate"]),
+                "per_person": night["per_person"],
+                "base_amount": str(night["base_amount"]),
+                "children_surcharge": str(night["children_surcharge"]),
+                "total": str(night["total"]),
+            }
+            for night in breakdown["nights"]
+        ],
+    })
+
+
+@login_required
+@require_POST
+def booking_add_payment(request, booking_id):
+    """Добавляет оплату (или возврат) по брони."""
+    booking = get_object_or_404(Booking, pk=booking_id)
+    try:
+        amount = Decimal(request.POST.get("amount", "").replace(",", ".").replace(" ", ""))
+    except ArithmeticError:
+        amount = None
+    if amount is None or amount <= 0 or amount != amount.quantize(Decimal("0.01")):
+        messages.error(request, _("Enter a positive amount."))
+        return redirect("booking_detail", booking_id=booking.pk)
+
+    method = request.POST.get("method")
+    if method not in Payment.Method.values:
+        method = Payment.Method.CASH
+    transaction_type = request.POST.get("transaction_type")
+    if transaction_type not in Payment.TransactionType.values:
+        transaction_type = Payment.TransactionType.PAYMENT
+
+    Payment.objects.create(
+        booking=booking,
+        amount=amount,
+        method=method,
+        transaction_type=transaction_type,
+        comment=request.POST.get("comment", "").strip()[:500],
+    )
+    messages.success(request, _("Payment recorded."))
+    return redirect("booking_detail", booking_id=booking.pk)

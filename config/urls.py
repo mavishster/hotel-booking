@@ -11,6 +11,8 @@ from hotel.views import (
     booking_detail,
     booking_edit,
     booking_list,
+    booking_quote,
+    booking_add_payment,
     dashboard,
     reports,
 )
@@ -32,7 +34,9 @@ urlpatterns = [
         name="home",
     ),
     path("bookings/new/", booking_create, name="booking_create"),
+    path("bookings/quote/", booking_quote, name="booking_quote"),
     path("bookings/<int:booking_id>/", booking_detail, name="booking_detail"),
     path("bookings/<int:booking_id>/edit/", booking_edit, name="booking_edit"),
+    path("bookings/<int:booking_id>/payments/", booking_add_payment, name="booking_add_payment"),
     path("bookings/<int:booking_id>/status/", booking_change_status, name="booking_change_status"),
 ]

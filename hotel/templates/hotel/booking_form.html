@@ -159,7 +159,119 @@
             cursor: pointer;
         }
 
+        .price-card {
+            margin-top: 24px;
+            padding: 20px;
+            border: 1px solid #dbe3ef;
+            border-radius: 12px;
+            background: #f8fafc;
+        }
+
+        .price-card h2 {
+            margin: 0 0 14px;
+            font-size: 18px;
+        }
+
+        .price-layout {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 240px;
+            gap: 24px;
+            align-items: start;
+        }
+
+        .price-message {
+            margin: 0;
+            color: #6b7280;
+        }
+
+        .price-message.error {
+            color: #b91c1c;
+        }
+
+        .price-facts {
+            display: grid;
+            grid-template-columns: max-content 1fr;
+            gap: 6px 14px;
+            margin: 0 0 14px;
+        }
+
+        .price-facts dt {
+            color: #6b7280;
+        }
+
+        .price-facts dd {
+            margin: 0;
+        }
+
+        .price-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+        }
+
+        .price-table th,
+        .price-table td {
+            padding: 8px 6px;
+            border-bottom: 1px solid #e5e7eb;
+            text-align: left;
+        }
+
+        .price-table .num {
+            text-align: right;
+            white-space: nowrap;
+        }
+
+        .price-table tfoot th {
+            border-bottom: 0;
+            font-size: 16px;
+        }
+
+        .price-final label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: bold;
+        }
+
+        .price-input {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .price-input input {
+            width: 100%;
+            font-size: 18px;
+        }
+
+        .price-label-gap {
+            margin-top: 18px;
+        }
+
+        #id_prepayment_method {
+            width: 100%;
+            margin-top: 8px;
+        }
+
+        .price-balance {
+            margin: 10px 0 0;
+            padding: 10px 12px;
+            border-radius: 8px;
+            background: #fff7ed;
+            color: #9a3412;
+            font-weight: bold;
+        }
+
+        .price-discount {
+            margin: 8px 0 0;
+            font-weight: bold;
+            color: #047857;
+        }
+
         @media (max-width: 600px) {
+            .price-layout {
+                grid-template-columns: 1fr;
+            }
+
             .container {
                 padding: 18px 12px 30px;
             }
@@ -303,18 +415,6 @@
                     {% endfor %}
                 </div>
 
-                <div class="field full">
-                    <label for="{{ form.manual_total_price.id_for_label }}">{% trans "Final price (manual)" %}</label>
-                    {{ form.manual_total_price }}
-                    <p class="help">
-                        {% if booking and booking.calculated_price %}{% trans "Price by rate" %}: {{ booking.calculated_price }} KGS. {% endif %}
-                        {% trans "Leave empty to use the price calculated by rate. Fill in to set the final amount yourself, for example with a discount." %}
-                    </p>
-                    {% for error in form.manual_total_price.errors %}
-                    <div class="errors">{{ error }}</div>
-                    {% endfor %}
-                </div>
-
                 <div class="field">
                     <label for="{{ form.breakfast_count.id_for_label }}">
                         {% trans "Breakfasts (included in the price)"%}</label>
@@ -395,6 +495,59 @@
                 </fieldset>
             </div>
 
+            <section class="price-card" id="price-summary">
+                <h2>{% trans "Price" %}</h2>
+                <div class="price-layout">
+                    <div class="price-details">
+                        <p class="price-message" id="price-message">{% trans "Fill in room, dates and guests to see the price." %}</p>
+                        <dl class="price-facts" id="price-facts" hidden>
+                            <dt>{% trans "Stay" %}</dt><dd id="price-stay"></dd>
+                            <dt>{% trans "Guests" %}</dt><dd id="price-guests"></dd>
+                            <dt>{% trans "Meals" %}</dt><dd id="price-meals"></dd>
+                        </dl>
+                        <table class="price-table" id="price-table" hidden>
+                            <thead>
+                                <tr>
+                                    <th>{% trans "Night" %}</th>
+                                    <th>{% trans "Calculation" %}</th>
+                                    <th class="num">{% trans "Amount" %}</th>
+                                </tr>
+                            </thead>
+                            <tbody id="price-rows"></tbody>
+                            <tfoot>
+                                <tr>
+                                    <th colspan="2">{% trans "Total by rate" %}</th>
+                                    <th class="num" id="price-total"></th>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                    <div class="price-final">
+                        <label for="{{ form.manual_total_price.id_for_label }}">{% trans "Final price" %}</label>
+                        <div class="price-input">
+                            {{ form.manual_total_price }}
+                            <span>KGS</span>
+                        </div>
+                        <p class="help">{% trans "Leave empty to use the price by rate. Enter an amount to set the final price yourself, for example with a discount." %}</p>
+                        <p class="price-discount" id="price-discount" hidden></p>
+                        {% for error in form.manual_total_price.errors %}
+                        <div class="errors">{{ error }}</div>
+                        {% endfor %}
+
+                        <label for="{{ form.prepayment_amount.id_for_label }}" class="price-label-gap">{% trans "Prepayment" %}</label>
+                        <div class="price-input">
+                            {{ form.prepayment_amount }}
+                            <span>KGS</span>
+                        </div>
+                        {{ form.prepayment_method }}
+                        {% for error in form.prepayment_amount.errors %}
+                        <div class="errors">{{ error }}</div>
+                        {% endfor %}
+                        <p class="price-balance" id="price-balance" hidden></p>
+                    </div>
+                </div>
+            </section>
+
             <div class="actions">
                 <a class="button" href="{% if booking %}{% url 'booking_detail' booking.id %}{% else %}{% url 'dashboard' %}{% endif %}">{% trans "Cancel" %}</a>
                 <button class="button primary" type="submit">{% if booking %}{% trans "Save changes" %}{% else %}{% trans "Create booking" %}{% endif %}</button>
@@ -413,6 +566,166 @@
 
         modeField.addEventListener("change", updateBedsVisibility);
         updateBedsVisibility();
+    </script>
+    {{ price_labels|json_script:"price-labels" }}
+    <script>
+        (function () {
+            const form = document.querySelector("form.card");
+            const L = JSON.parse(document.getElementById("price-labels").textContent);
+            const quoteUrl = "{% url 'booking_quote' %}";
+            const el = (id) => document.getElementById(id);
+            const message = el("price-message");
+            const facts = el("price-facts");
+            const table = el("price-table");
+            const rows = el("price-rows");
+            const manual = el("id_manual_total_price");
+            const discount = el("price-discount");
+            const prepayment = el("id_prepayment_amount");
+            const balance = el("price-balance");
+            let calculatedTotal = null;
+            let timer = null;
+            let requestId = 0;
+
+            const money = (value) => Number(value).toLocaleString("ru-RU", {maximumFractionDigits: 2}) + " KGS";
+            const fieldValue = (name) => (form.elements[name] ? form.elements[name].value : "");
+            const plural = (n, forms) => {
+                const n10 = n % 10, n100 = n % 100;
+                if (L.lang !== "ru") return n === 1 ? forms[0] : forms[forms.length - 1];
+                if (n10 === 1 && n100 !== 11) return forms[0];
+                if (n10 >= 2 && n10 <= 4 && (n100 < 10 || n100 >= 20)) return forms[1];
+                return forms[2];
+            };
+
+            function parseAges() {
+                try {
+                    const ages = JSON.parse(fieldValue("children_ages") || "[]");
+                    return Array.isArray(ages) ? ages : [];
+                } catch (e) {
+                    return [];
+                }
+            }
+
+            function showMessage(text, isError) {
+                message.textContent = text;
+                message.classList.toggle("error", Boolean(isError));
+                message.hidden = false;
+                facts.hidden = true;
+                table.hidden = true;
+                calculatedTotal = null;
+                updateDiscount();
+            }
+
+            function updateBalance() {
+                const manualValue = manual && manual.value !== "" ? Number(manual.value) : null;
+                const finalTotal = manualValue !== null && !Number.isNaN(manualValue) ? manualValue : calculatedTotal;
+                const prepaid = prepayment && prepayment.value !== "" ? Number(prepayment.value) : 0;
+                if (finalTotal === null || Number.isNaN(prepaid)) {
+                    balance.hidden = true;
+                    return;
+                }
+                balance.hidden = false;
+                balance.textContent = L.balance + ": " + money(Math.max(finalTotal - prepaid, 0));
+            }
+
+            function updateDiscount() {
+                updateBalance();
+                const manualValue = manual && manual.value !== "" ? Number(manual.value) : null;
+                if (calculatedTotal === null || manualValue === null || Number.isNaN(manualValue)) {
+                    discount.hidden = true;
+                    return;
+                }
+                const diff = calculatedTotal - manualValue;
+                if (diff === 0) {
+                    discount.hidden = true;
+                    return;
+                }
+                discount.hidden = false;
+                discount.style.color = diff > 0 ? "#047857" : "#b45309";
+                discount.textContent = diff > 0
+                    ? L.discount + ": " + money(diff) + " (" + Math.round(diff / calculatedTotal * 100) + "%)"
+                    : L.markup + ": " + money(-diff);
+            }
+
+            function render(data) {
+                message.hidden = true;
+                facts.hidden = false;
+                table.hidden = false;
+
+                const adults = Number(fieldValue("adults_count") || 0);
+                const ages = parseAges();
+                let guests = adults + " " + plural(adults, L.adults);
+                if (ages.length) {
+                    guests += ", " + ages.length + " " + plural(ages.length, L.children) + " (" + ages.join(", ") + " " + L.years + ")";
+                }
+                el("price-guests").textContent = guests;
+                el("price-stay").textContent = data.nights_count + " " + plural(data.nights_count, L.nights) +
+                    " · " + data.nights[0].date + " — " + fieldValue("check_out").split("-").reverse().join(".");
+
+                const meals = [];
+                const b = Number(fieldValue("breakfast_count") || 0);
+                const l = Number(fieldValue("lunch_count") || 0);
+                const d = Number(fieldValue("dinner_count") || 0);
+                if (b) meals.push(L.breakfasts + ": " + b + " (" + L.included + ")");
+                if (l) meals.push(L.lunches + ": " + l);
+                if (d) meals.push(L.dinners + ": " + d);
+                el("price-meals").textContent = meals.length ? meals.join(", ") : "—";
+
+                rows.replaceChildren();
+                data.nights.forEach((night) => {
+                    const tr = document.createElement("tr");
+                    const parts = [];
+                    if (night.per_person) {
+                        parts.push(money(night.rate) + " × " + adults + " " + plural(adults, L.adults));
+                    } else {
+                        parts.push(money(night.base_amount) + " " + L.per_unit);
+                    }
+                    if (Number(night.children_surcharge)) {
+                        parts.push(L.children_surcharge + " " + money(night.children_surcharge));
+                    }
+                    [night.date, parts.join(" + ") + " · " + night.rule, money(night.total)].forEach((text, i) => {
+                        const td = document.createElement("td");
+                        td.textContent = text;
+                        if (i === 2) td.className = "num";
+                        tr.appendChild(td);
+                    });
+                    rows.appendChild(tr);
+                });
+                el("price-total").textContent = money(data.total);
+                calculatedTotal = Number(data.total);
+                updateDiscount();
+            }
+
+            async function refresh() {
+                const params = new URLSearchParams();
+                ["room", "booking_mode", "check_in", "check_out", "adults_count", "children_ages"].forEach((name) => {
+                    params.set(name, fieldValue(name));
+                });
+                form.querySelectorAll('input[name="beds"]:checked').forEach((box) => params.append("beds", box.value));
+                const current = ++requestId;
+                try {
+                    const response = await fetch(quoteUrl + "?" + params.toString(), {headers: {"Accept": "application/json"}});
+                    const data = await response.json();
+                    if (current !== requestId) return;
+                    if (data.ok) render(data); else showMessage(data.error, true);
+                } catch (e) {
+                    if (current === requestId) showMessage(L.unavailable, true);
+                }
+            }
+
+            function schedule() {
+                clearTimeout(timer);
+                timer = setTimeout(refresh, 300);
+            }
+
+            form.addEventListener("input", (event) => {
+                if (event.target === manual || event.target === prepayment) updateDiscount();
+                else if (event.target.name !== "prepayment_method") schedule();
+            });
+            form.addEventListener("change", (event) => {
+                if (event.target !== manual && event.target !== prepayment && event.target.name !== "prepayment_method") schedule();
+            });
+            refresh();
+        })();
     </script>
 </body>
 

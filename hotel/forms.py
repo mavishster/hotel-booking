@@ -1,7 +1,7 @@
 
 from django import forms
 
-from .models import Bed, Booking, Room
+from .models import Bed, Booking, Payment, Room
 from .services import validate_booking
 from django.utils.translation import gettext_lazy as _
 
@@ -57,6 +57,19 @@ class BookingForm(forms.ModelForm):
         label="Источник бронирования",
     )
     cancellation_reason = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 3}))
+    prepayment_amount = forms.DecimalField(
+        min_value=0,
+        max_digits=10,
+        decimal_places=2,
+        required=False,
+        label=_("Prepayment"),
+    )
+    prepayment_method = forms.ChoiceField(
+        choices=Payment.Method.choices,
+        initial=Payment.Method.CASH,
+        required=False,
+        label=_("Payment method"),
+    )
     manual_total_price = forms.DecimalField(
         min_value=0,
         max_digits=10,
@@ -100,6 +113,14 @@ class BookingForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         if self.instance.pk and self.instance.price_overridden:
             self.fields["manual_total_price"].initial = self.instance.total_price
+        if self.instance.pk:
+            prepayment = self.instance.payments.filter(
+                is_prepayment=True,
+                transaction_type=Payment.TransactionType.PAYMENT,
+            ).order_by("created_at").first()
+            if prepayment:
+                self.fields["prepayment_amount"].initial = prepayment.amount
+                self.fields["prepayment_method"].initial = prepayment.method
         self.fields["room"].empty_label = _("Select an option")
         self.fields["booking_mode"].choices = [
             ("", _("Select an option")),
@@ -154,6 +175,31 @@ class BookingForm(forms.ModelForm):
         else:
             booking.total_price = calculated_total
             booking.price_overridden = False
+
+    def save_prepayment(self, booking):
+        """Создаёт, обновляет или удаляет предоплату по данным формы."""
+        amount = self.cleaned_data.get("prepayment_amount")
+        method = self.cleaned_data.get("prepayment_method") or Payment.Method.CASH
+        prepayment = booking.payments.filter(
+            is_prepayment=True,
+            transaction_type=Payment.TransactionType.PAYMENT,
+        ).order_by("created_at").first()
+        if amount:
+            if prepayment:
+                if prepayment.amount != amount or prepayment.method != method:
+                    prepayment.amount = amount
+                    prepayment.method = method
+                    prepayment.save(update_fields=["amount", "method"])
+            else:
+                Payment.objects.create(
+                    booking=booking,
+                    amount=amount,
+                    method=method,
+                    is_prepayment=True,
+                    comment="Предоплата",
+                )
+        elif prepayment:
+            prepayment.delete()
 
     def clean_breakfast_count(self):
         return self.cleaned_data.get("breakfast_count") or 0

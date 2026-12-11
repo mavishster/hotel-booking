@@ -422,7 +422,7 @@ class BookingListStatusTests(TestCase):
             number="LIST-101",
         )
 
-    def test_booking_list_shows_each_actual_status(self):
+    def test_booking_list_marks_only_cancelled_and_no_show(self):
         today = timezone.localdate()
         status_labels = dict(Booking.Status.choices)
         for index, status in enumerate(Booking.Status.values):
@@ -438,9 +438,9 @@ class BookingListStatusTests(TestCase):
         response = self.client.get(reverse("booking_list"))
 
         self.assertEqual(response.status_code, 200)
-        for status in Booking.Status.values:
+        for status in (Booking.Status.CANCELLED, Booking.Status.NO_SHOW):
             self.assertContains(response, str(status_labels[status]))
-        self.assertNotContains(response, ">Active</span>")
+        self.assertContains(response, 'class="row-inactive"', count=2)
 
     def test_booking_list_links_to_booking_edit_page(self):
         today = timezone.localdate()
@@ -647,3 +647,113 @@ class AdministrationLinkVisibilityTests(TestCase):
         self.client.force_login(user)
         for name in ("dashboard", "booking_list", "reports"):
             self.assertContains(self.client.get(reverse(name)), reverse("admin:index"))
+
+
+class BookingQuoteViewTests(TestCase):
+    def setUp(self):
+        user = get_user_model().objects.create_user("staff2", password="pass-12345")
+        self.client.force_login(user)
+        room_type = RoomType.objects.create(name="Burnhouse", capacity=4)
+        self.room = Room.objects.create(room_type=room_type, number="B1")
+        plan = RatePlan.objects.create(
+            name="Burnhouse",
+            booking_mode=RatePlan.BookingMode.ROOM,
+            pricing_mode=RatePlan.PricingMode.PER_PERSON,
+            room_type=room_type,
+        )
+        RateRule.objects.create(rate_plan=plan, name="Базовая", is_base=True, price=Decimal("2500.00"))
+
+    def test_quote_returns_breakdown(self):
+        response = self.client.get(reverse("booking_quote"), {
+            "room": self.room.pk, "booking_mode": "ROOM",
+            "check_in": "2026-10-20", "check_out": "2026-10-22",
+            "adults_count": 2, "children_ages": "[10]",
+        })
+        data = response.json()
+        self.assertTrue(data["ok"])
+        self.assertEqual(data["nights_count"], 2)
+        self.assertEqual(data["total"], "12500.00")
+        self.assertEqual(data["nights"][0]["children_surcharge"], "1250.00")
+        self.assertTrue(data["nights"][0]["per_person"])
+
+    def test_quote_with_incomplete_data_returns_message(self):
+        data = self.client.get(reverse("booking_quote"), {"room": ""}).json()
+        self.assertFalse(data["ok"])
+
+    def test_quote_requires_login(self):
+        self.client.logout()
+        response = self.client.get(reverse("booking_quote"))
+        self.assertEqual(response.status_code, 302)
+
+    def test_form_page_has_price_block(self):
+        response = self.client.get(reverse("booking_create"))
+        self.assertContains(response, 'id="price-summary"')
+        self.assertContains(response, 'id="id_manual_total_price"')
+
+
+class PrepaymentAndPaymentsTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("cashier", password="pass-12345")
+        self.client.force_login(self.user)
+        room_type = RoomType.objects.create(name="Burnhouse", capacity=3)
+        self.room = Room.objects.create(room_type=room_type, number="B1")
+        plan = RatePlan.objects.create(
+            name="Burnhouse",
+            booking_mode=RatePlan.BookingMode.ROOM,
+            pricing_mode=RatePlan.PricingMode.PER_PERSON,
+            room_type=room_type,
+        )
+        RateRule.objects.create(rate_plan=plan, name="Базовая", is_base=True, price=Decimal("2500.00"))
+
+    def post_data(self, **extra):
+        data = {
+            "guest_name": "Гость", "room": self.room.pk, "booking_mode": "ROOM",
+            "check_in": "2026-10-20", "check_out": "2026-10-21",
+            "adults_count": 2, "children_count": 0, "children_ages": "[]",
+            "status": "CONFIRMED", "booking_source": "PHONE",
+        }
+        data.update(extra)
+        return data
+
+    def test_prepayment_on_create_and_balance_in_list(self):
+        self.client.post(reverse("booking_create"), self.post_data(
+            manual_total_price="4000", prepayment_amount="1000", prepayment_method="CARD",
+        ))
+        booking = Booking.objects.get()
+        prepayment = booking.payments.get()
+        self.assertTrue(prepayment.is_prepayment)
+        self.assertEqual(prepayment.amount, Decimal("1000.00"))
+        self.assertEqual(prepayment.method, "CARD")
+        money = booking.payment_summary()
+        self.assertEqual(money["balance"], Decimal("3000.00"))
+
+        page = self.client.get(reverse("booking_list"))
+        self.assertContains(page, "3\u00a0000")
+        self.assertContains(page, reverse("booking_detail", args=[booking.pk]))
+        self.assertContains(page, reverse("booking_edit", args=[booking.pk]))
+        self.assertNotContains(page, "Dietary requirements")
+
+    def test_edit_updates_or_removes_prepayment(self):
+        self.client.post(reverse("booking_create"), self.post_data(prepayment_amount="1000"))
+        booking = Booking.objects.get()
+        self.client.post(reverse("booking_edit", args=[booking.pk]), self.post_data(prepayment_amount="1500"))
+        self.assertEqual(booking.payments.get().amount, Decimal("1500.00"))
+        self.client.post(reverse("booking_edit", args=[booking.pk]), self.post_data(prepayment_amount=""))
+        self.assertFalse(booking.payments.exists())
+
+    def test_add_remaining_payment_marks_paid(self):
+        self.client.post(reverse("booking_create"), self.post_data(prepayment_amount="1000"))
+        booking = Booking.objects.get()
+        detail = self.client.get(reverse("booking_detail", args=[booking.pk]))
+        self.assertContains(detail, 'value="4000.00"')
+        self.client.post(reverse("booking_add_payment", args=[booking.pk]), {"amount": "4000", "method": "CASH"})
+        self.assertEqual(booking.payment_summary()["balance"], Decimal("0.00"))
+        page = self.client.get(reverse("booking_list"))
+        self.assertContains(page, 'class="paid"')
+
+    def test_invalid_payment_amount_rejected(self):
+        self.client.post(reverse("booking_create"), self.post_data())
+        booking = Booking.objects.get()
+        for bad in ["", "-5", "abc"]:
+            self.client.post(reverse("booking_add_payment", args=[booking.pk]), {"amount": bad})
+        self.assertFalse(booking.payments.exists())

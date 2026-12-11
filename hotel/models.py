@@ -419,6 +419,35 @@ class Booking(models.Model):
         if errors:
             raise ValidationError(errors)
 
+    def payment_summary(self):
+        """Итог, оплачено, предоплата и остаток по броне."""
+        from decimal import Decimal
+
+        paid = Decimal("0.00")
+        prepaid = Decimal("0.00")
+        prepaid_at = None
+        last_paid_at = None
+        for payment in self.payments.all():
+            if payment.transaction_type == Payment.TransactionType.REFUND:
+                paid -= payment.amount
+                continue
+            paid += payment.amount
+            if last_paid_at is None or payment.created_at > last_paid_at:
+                last_paid_at = payment.created_at
+            if payment.is_prepayment:
+                prepaid += payment.amount
+                if prepaid_at is None or payment.created_at < prepaid_at:
+                    prepaid_at = payment.created_at
+        total = self.total_price or Decimal("0.00")
+        return {
+            "total": total,
+            "paid": paid,
+            "prepaid": prepaid,
+            "prepaid_at": prepaid_at,
+            "balance": total - paid,
+            "last_paid_at": last_paid_at,
+        }
+
     @property
     def guest_count(self):
         return self.adults_count + self.children_count
@@ -448,15 +477,15 @@ class Booking(models.Model):
 
 class Payment(models.Model):
     class TransactionType(models.TextChoices):
-        PAYMENT = "PAYMENT", "Payment"
-        REFUND = "REFUND", "Refund"
+        PAYMENT = "PAYMENT", _("Payment")
+        REFUND = "REFUND", _("Refund")
 
     class Method(models.TextChoices):
-        CASH = "CASH", "Cash"
-        CARD = "CARD", "Card"
-        BANK_TRANSFER = "BANK_TRANSFER", "Bank transfer"
-        ONLINE = "ONLINE", "Online"
-        OTHER = "OTHER", "Other"
+        CASH = "CASH", _("Cash")
+        CARD = "CARD", _("Card")
+        BANK_TRANSFER = "BANK_TRANSFER", _("Bank transfer")
+        ONLINE = "ONLINE", _("Online")
+        OTHER = "OTHER", _("Other")
 
     booking = models.ForeignKey(
         Booking,
@@ -478,6 +507,7 @@ class Payment(models.Model):
         default=Method.CASH,
     )
     comment = models.TextField(blank=True)
+    is_prepayment = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

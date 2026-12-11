@@ -463,5 +463,159 @@ msgstr "изменено вручную"
 msgid "by rate"
 msgstr "по тарифу"
 
+msgid "adult"
+msgstr "взрослый"
+
+msgid "adults (2-4)"
+msgstr "взрослых"
+
+msgid "adults"
+msgstr "взрослых"
+
+msgid "child"
+msgstr "ребёнок"
+
+msgid "children (2-4)"
+msgstr "ребёнка"
+
+msgid "children"
+msgstr "детей"
+
+msgid "night"
+msgstr "ночь"
+
+msgid "nights (2-4)"
+msgstr "ночи"
+
+msgid "nights"
+msgstr "ночей"
+
+msgid "Breakfasts"
+msgstr "Завтраки"
+
+msgid "included"
+msgstr "включены"
+
+msgid "per unit"
+msgstr "за домик"
+
+msgid "children surcharge"
+msgstr "доплата за детей"
+
+msgid "Discount"
+msgstr "Скидка"
+
+msgid "Markup"
+msgstr "Наценка"
+
+msgid "Could not calculate the price. Check the connection."
+msgstr "Не удалось рассчитать цену. Проверьте соединение."
+
+msgid "Fill in room, dates and guests to see the price."
+msgstr "Заполните номер, даты и гостей, чтобы увидеть цену."
+
+msgid "Check-out must be after check-in."
+msgstr "Дата выезда должна быть позже даты заезда."
+
+msgid "The stay is too long."
+msgstr "Слишком длинный период проживания."
+
+msgid "Price"
+msgstr "Стоимость"
+
+msgid "Stay"
+msgstr "Проживание"
+
+msgid "Meals"
+msgstr "Питание"
+
+msgid "Night"
+msgstr "Ночь"
+
+msgid "Calculation"
+msgstr "Расчёт"
+
+msgid "Amount"
+msgstr "Сумма"
+
+msgid "Total by rate"
+msgstr "Итого по тарифу"
+
+msgid "Final price"
+msgstr "Итоговая стоимость"
+
+msgid ""
+"Leave empty to use the price by rate. Enter an amount to set the final price"
+" yourself, for example with a discount."
+msgstr ""
+"Оставьте пустым — будет цена по тарифу. Впишите сумму, чтобы задать итоговую"
+" стоимость самостоятельно, например со скидкой."
+
+msgid "years old"
+msgstr "лет"
+
+msgid "Prepayment"
+msgstr "Предоплата"
+
+msgid "Payment method"
+msgstr "Способ оплаты"
+
+msgid "Balance due"
+msgstr "Остаток"
+
+msgid "Total amount"
+msgstr "Итоговая сумма"
+
+msgid "Paid"
+msgstr "Оплачено"
+
+msgid "View booking"
+msgstr "Просмотр брони"
+
+msgid "Total bookings"
+msgstr "Всего"
+
+msgid "adults (short)"
+msgstr "взр."
+
+msgid "children (short)"
+msgstr "дет."
+
+msgid "Date"
+msgstr "Дата"
+
+msgid "Type"
+msgstr "Тип"
+
+msgid "Comment"
+msgstr "Комментарий"
+
+msgid "Refund"
+msgstr "Возврат"
+
+msgid "Payment"
+msgstr "Оплата"
+
+msgid "Add payment"
+msgstr "Добавить оплату"
+
+msgid "Enter a positive amount."
+msgstr "Введите сумму больше нуля."
+
+msgid "Payment recorded."
+msgstr "Оплата сохранена."
+
+msgid "Cash"
+msgstr "Наличные"
+
+msgid "Card"
+msgstr "Карта"
+
+msgid "Bank transfer"
+msgstr "Банковский перевод"
+
+msgid "Online"
+msgstr "Онлайн"
+
 #~ msgid "Entire glamping unit"
 #~ msgstr "Комната целиком"

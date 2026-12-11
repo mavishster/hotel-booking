@@ -231,7 +231,13 @@ def save_booking_safely(booking, beds, *, using=None):
 
 def calculate_booking_total(booking, beds_count=1):
     """Рассчитывает полную стоимость бронирования."""
+    return calculate_booking_breakdown(booking, beds_count)["total"]
+
+
+def calculate_booking_breakdown(booking, beds_count=1):
+    """Возвращает расчёт по каждой ночи и итог."""
     total = Decimal("0.00")
+    nights = []
     current_date = booking.check_in
 
     while current_date < booking.check_out:
@@ -241,20 +247,35 @@ def calculate_booking_total(booking, beds_count=1):
             current_date,
         )
         nightly_rate = rate_rule.price
+        per_person = False
+        children_surcharge = Decimal("0.00")
 
         if booking.booking_mode == Booking.BookingMode.ROOM:
-            if rate_rule.rate_plan.pricing_mode == RatePlan.PricingMode.PER_PERSON:
+            per_person = (
+                rate_rule.rate_plan.pricing_mode == RatePlan.PricingMode.PER_PERSON
+            )
+            if per_person:
                 base_amount = nightly_rate * booking.adults_count
             else:
                 base_amount = nightly_rate
-            nightly_total = base_amount + calculate_children_surcharge(
+            children_surcharge = calculate_children_surcharge(
                 nightly_rate,
                 booking.children_ages or [],
             )
         else:
-            nightly_total = nightly_rate * beds_count
+            base_amount = nightly_rate * beds_count
 
+        nightly_total = base_amount + children_surcharge
+        nights.append({
+            "date": current_date,
+            "rule": rate_rule.name,
+            "rate": nightly_rate,
+            "per_person": per_person,
+            "base_amount": base_amount,
+            "children_surcharge": children_surcharge,
+            "total": nightly_total,
+        })
         total += nightly_total
         current_date += timedelta(days=1)
 
-    return total.quantize(Decimal("0.01"))
+    return {"nights": nights, "total": total.quantize(Decimal("0.01"))}

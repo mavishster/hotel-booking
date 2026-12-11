@@ -3,7 +3,7 @@ from django import forms
 from django.contrib import admin
 from django.http import JsonResponse
 from django.urls import path, reverse
-from .models import Bed, Booking, RatePlan, RateRule, Room, RoomType
+from .models import Bed, Booking, Payment, RatePlan, RateRule, Room, RoomType
 from .services import save_booking_safely, validate_booking
 
 
@@ -12,6 +12,13 @@ admin.site.register(Room)
 admin.site.register(Bed)
 admin.site.register(RatePlan)
 admin.site.register(RateRule)
+
+
+@admin.register(Payment)
+class PaymentAdmin(admin.ModelAdmin):
+    list_display = ("booking", "transaction_type", "is_prepayment", "amount", "method", "created_at")
+    list_filter = ("transaction_type", "is_prepayment", "method")
+    date_hierarchy = "created_at"
 
 
 class BookingAdminForm(forms.ModelForm):
