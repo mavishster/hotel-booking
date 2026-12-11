@@ -65,7 +65,7 @@ msgstr "Отдельные кровати"
 
 #: hotel/models.py:56 hotel/models.py:220
 msgid "Entire unit"
-msgstr "Глэмпинг целиком"
+msgstr "Комната целиком"
 
 #: hotel/models.py:223
 msgid "Tentative"
