@@ -15,8 +15,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
-"n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);\n"
 
 #: config/settings.py:106
 msgid "Русский"
@@ -200,8 +199,8 @@ msgid ""
 "For an individual-bed booking, select one or more beds in the chosen room. "
 "For a whole-room booking, leave all beds unchecked."
 msgstr ""
-"При бронировании отдельных мест выберите одно или несколько мест в выбранном "
-"номере. При бронировании всего номера оставьте все места неотмеченными."
+"При бронировании отдельных мест выберите одно или несколько мест в выбранном"
+" номере. При бронировании всего номера оставьте все места неотмеченными."
 
 #: hotel/templates/hotel/booking_form.html:375
 msgid "Cancel"
@@ -334,9 +333,6 @@ msgstr "Быстрый доступ"
 msgid "Manage hotel data"
 msgstr "Управление данными отеля"
 
-#~ msgid "Entire glamping unit"
-#~ msgstr "Комната целиком"
-
 msgid "Select an option"
 msgstr "Выберите вариант"
 
@@ -400,8 +396,11 @@ msgstr "Возвраты"
 msgid "Occupancy by room"
 msgstr "Загрузка по номерам"
 
-msgid "Bed bookings count selected beds; whole-room bookings count all active beds."
-msgstr "При бронировании мест учитываются выбранные места, а при бронировании номера — все действующие места."
+msgid ""
+"Bed bookings count selected beds; whole-room bookings count all active beds."
+msgstr ""
+"При бронировании мест учитываются выбранные места, а при бронировании номера"
+" — все действующие места."
 
 msgid "unit-nights"
 msgstr "место-ночей"
@@ -438,3 +437,31 @@ msgstr "Действия"
 
 msgid "Edit booking"
 msgstr "Редактировать бронирование"
+
+msgid "Per unit"
+msgstr "За домик"
+
+msgid "Per person"
+msgstr "За человека"
+
+msgid "Final price (manual)"
+msgstr "Итоговая цена вручную"
+
+msgid "Price by rate"
+msgstr "По тарифу"
+
+msgid ""
+"Leave empty to use the price calculated by rate. Fill in to set the final "
+"amount yourself, for example with a discount."
+msgstr ""
+"Оставьте пустым, чтобы использовать цену по тарифу. Заполните, чтобы указать"
+" итоговую сумму самостоятельно, например со скидкой."
+
+msgid "set manually"
+msgstr "изменено вручную"
+
+msgid "by rate"
+msgstr "по тарифу"
+
+#~ msgid "Entire glamping unit"
+#~ msgstr "Комната целиком"

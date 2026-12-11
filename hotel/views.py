@@ -317,10 +317,10 @@ def booking_create(request):
             booking = form.save(commit=False)
 
             try:
-                booking.total_price = calculate_booking_total(
+                form.apply_price(booking, calculate_booking_total(
                     booking,
                     beds_count=form.cleaned_data["beds"].count(),
-                )
+                ))
             except ValueError as error:
                 form.add_error(None, str(error))
             else:
@@ -401,10 +401,10 @@ def booking_edit(request, booking_id):
         if form.is_valid():
             updated_booking = form.save(commit=False)
             try:
-                updated_booking.total_price = calculate_booking_total(
+                form.apply_price(updated_booking, calculate_booking_total(
                     updated_booking,
                     beds_count=form.cleaned_data["beds"].count(),
-                )
+                ))
             except ValueError as error:
                 form.add_error(None, str(error))
             else:

@@ -57,6 +57,13 @@ class BookingForm(forms.ModelForm):
         label="Источник бронирования",
     )
     cancellation_reason = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 3}))
+    manual_total_price = forms.DecimalField(
+        min_value=0,
+        max_digits=10,
+        decimal_places=2,
+        required=False,
+        label=_("Final price (manual)"),
+    )
 
     class Meta:
         model = Booking
@@ -91,6 +98,8 @@ class BookingForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         
         super().__init__(*args, **kwargs)
+        if self.instance.pk and self.instance.price_overridden:
+            self.fields["manual_total_price"].initial = self.instance.total_price
         self.fields["room"].empty_label = _("Select an option")
         self.fields["booking_mode"].choices = [
             ("", _("Select an option")),
@@ -134,6 +143,17 @@ class BookingForm(forms.ModelForm):
                     self.add_error(None, error)
 
         return cleaned_data
+
+    def apply_price(self, booking, calculated_total):
+        """Сохраняет расчётную цену и, если указан, ручной итог."""
+        manual_total = self.cleaned_data.get("manual_total_price")
+        booking.calculated_price = calculated_total
+        if manual_total is not None:
+            booking.total_price = manual_total
+            booking.price_overridden = True
+        else:
+            booking.total_price = calculated_total
+            booking.price_overridden = False
 
     def clean_breakfast_count(self):
         return self.cleaned_data.get("breakfast_count") or 0

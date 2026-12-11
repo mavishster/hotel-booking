@@ -9,6 +9,11 @@ from .models import Booking, RatePlan, RateRule
 
 def get_room_rate_for_date(room, booking_mode, date):
     """Возвращает цену за ночь с учетом тарифов и приоритетов."""
+    return get_room_rate_rule_for_date(room, booking_mode, date).price
+
+
+def get_room_rate_rule_for_date(room, booking_mode, date):
+    """Возвращает правило цены (RateRule), действующее для номера на дату."""
     rate_plans = list(
         RatePlan.objects.filter(
             is_active=True,
@@ -53,7 +58,7 @@ def get_room_rate_for_date(room, booking_mode, date):
     )
 
     if applicable_rules:
-        return applicable_rules[0].price
+        return applicable_rules[0]
 
     base_rules = list(
         RateRule.objects.filter(
@@ -71,7 +76,7 @@ def get_room_rate_for_date(room, booking_mode, date):
     )
 
     if base_rules:
-        return base_rules[0].price
+        return base_rules[0]
 
     raise ValueError(
         f"Не найден базовый тариф для комнаты {room.number} "
@@ -230,14 +235,19 @@ def calculate_booking_total(booking, beds_count=1):
     current_date = booking.check_in
 
     while current_date < booking.check_out:
-        nightly_rate = get_room_rate_for_date(
+        rate_rule = get_room_rate_rule_for_date(
             booking.room,
             booking.booking_mode,
             current_date,
         )
+        nightly_rate = rate_rule.price
 
         if booking.booking_mode == Booking.BookingMode.ROOM:
-            nightly_total = nightly_rate + calculate_children_surcharge(
+            if rate_rule.rate_plan.pricing_mode == RatePlan.PricingMode.PER_PERSON:
+                base_amount = nightly_rate * booking.adults_count
+            else:
+                base_amount = nightly_rate
+            nightly_total = base_amount + calculate_children_surcharge(
                 nightly_rate,
                 booking.children_ages or [],
             )

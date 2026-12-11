@@ -19,7 +19,7 @@
         <div class="item"><strong>{% trans "Guest" %}</strong>{{ booking.guest_name|default:"—" }} · {{ booking.guest_phone|default:"—" }}</div>
         <div class="item"><strong>{% trans "Guests" %}</strong>{{ booking.adults_count }} {% trans "adults" %}{% if booking.children_count %}, {{ booking.children_count }} {% trans "children" %}{% endif %}</div>
         <div class="item"><strong>{% trans "Email" %}</strong>{{ booking.guest_email|default:"—" }}</div>
-        <div class="item"><strong>{% trans "Total" %}</strong>{% if booking.total_price %}{{ booking.total_price }} KGS{% else %}—{% endif %}</div>
+        <div class="item"><strong>{% trans "Total" %}</strong>{% if booking.total_price is not None %}{{ booking.total_price }} KGS{% if booking.price_overridden %} ({% trans "set manually" %}{% if booking.calculated_price is not None %}, {% trans "by rate" %}: {{ booking.calculated_price }} KGS{% endif %}){% endif %}{% else %}—{% endif %}</div>
         <div class="item"><strong>{% trans "Phone" %}</strong>{{ booking.guest_phone|default:"—" }}</div>
         <div class="item"><strong>{% trans "Booking source" %}</strong>{{ booking.get_booking_source_display }}</div>
         <div class="item"><strong>{% trans "Special requests" %}</strong>{{ booking.special_requests|default:"—" }}</div>

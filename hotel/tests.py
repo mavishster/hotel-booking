@@ -524,3 +524,110 @@ class BookingListStatusTests(TestCase):
             len(form.errors.as_data()["status"]),
             1,
         )
+
+
+class PerPersonPricingTests(TestCase):
+    def setUp(self):
+        self.room_type = RoomType.objects.create(name="Burnhouse", capacity=3)
+        self.room = Room.objects.create(room_type=self.room_type, number="B1")
+        self.plan = RatePlan.objects.create(
+            name="Burnhouse",
+            booking_mode=RatePlan.BookingMode.ROOM,
+            pricing_mode=RatePlan.PricingMode.PER_PERSON,
+            room_type=self.room_type,
+        )
+        RateRule.objects.create(
+            rate_plan=self.plan, name="Базовая", is_base=True, price=Decimal("2500.00"),
+        )
+
+    def make_booking(self, adults, ages=()):
+        return Booking(
+            room=self.room,
+            booking_mode=Booking.BookingMode.ROOM,
+            check_in=date(2026, 10, 20),
+            check_out=date(2026, 10, 21),
+            adults_count=adults,
+            children_count=len(ages),
+            children_ages=list(ages),
+        )
+
+    def test_one_adult_pays_one_rate(self):
+        self.assertEqual(calculate_booking_total(self.make_booking(1)), Decimal("2500.00"))
+
+    def test_two_adults_pay_double(self):
+        self.assertEqual(calculate_booking_total(self.make_booking(2)), Decimal("5000.00"))
+
+    def test_children_use_existing_surcharge_rules(self):
+        # 2 adults + child 4 (free) + child 10 (50%)
+        booking = self.make_booking(2, ages=[4, 10])
+        self.room_type.capacity = 4
+        self.room_type.save()
+        self.assertEqual(calculate_booking_total(booking), Decimal("6250.00"))
+
+    def test_per_unit_plan_is_unchanged(self):
+        self.plan.pricing_mode = RatePlan.PricingMode.PER_UNIT
+        self.plan.save()
+        self.assertEqual(calculate_booking_total(self.make_booking(2)), Decimal("2500.00"))
+
+
+class ManualTotalPriceTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("staff", password="pass-12345")
+        self.client.force_login(self.user)
+        room_type = RoomType.objects.create(name="Burnhouse", capacity=3)
+        self.room = Room.objects.create(room_type=room_type, number="B1")
+        plan = RatePlan.objects.create(
+            name="Burnhouse",
+            booking_mode=RatePlan.BookingMode.ROOM,
+            pricing_mode=RatePlan.PricingMode.PER_PERSON,
+            room_type=room_type,
+        )
+        RateRule.objects.create(rate_plan=plan, name="Базовая", is_base=True, price=Decimal("2500.00"))
+
+    def post_data(self, **extra):
+        data = {
+            "guest_name": "Гость",
+            "room": self.room.pk,
+            "booking_mode": "ROOM",
+            "check_in": "2026-10-20",
+            "check_out": "2026-10-22",
+            "adults_count": 2,
+            "children_count": 0,
+            "children_ages": "[]",
+            "status": "CONFIRMED",
+            "booking_source": "PHONE",
+            "dietary_requirements": [],
+        }
+        data.update(extra)
+        return data
+
+    def test_without_manual_price_uses_rate(self):
+        response = self.client.post(reverse("booking_create"), self.post_data())
+        self.assertEqual(response.status_code, 302)
+        booking = Booking.objects.get()
+        self.assertEqual(booking.total_price, Decimal("10000.00"))
+        self.assertEqual(booking.calculated_price, Decimal("10000.00"))
+        self.assertFalse(booking.price_overridden)
+
+    def test_manual_price_overrides_total_and_keeps_calculated(self):
+        response = self.client.post(
+            reverse("booking_create"), self.post_data(manual_total_price="8000")
+        )
+        self.assertEqual(response.status_code, 302)
+        booking = Booking.objects.get()
+        self.assertEqual(booking.total_price, Decimal("8000.00"))
+        self.assertEqual(booking.calculated_price, Decimal("10000.00"))
+        self.assertTrue(booking.price_overridden)
+
+        detail = self.client.get(reverse("booking_detail", args=[booking.pk]))
+        self.assertContains(detail, "8000")
+
+        # Edit form keeps the manual price; clearing it returns to the rate price.
+        edit = self.client.get(reverse("booking_edit", args=[booking.pk]))
+        self.assertContains(edit, 'value="8000.00"')
+        self.client.post(
+            reverse("booking_edit", args=[booking.pk]), self.post_data(manual_total_price="")
+        )
+        booking.refresh_from_db()
+        self.assertEqual(booking.total_price, Decimal("10000.00"))
+        self.assertFalse(booking.price_overridden)

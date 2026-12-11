@@ -55,10 +55,24 @@ class RatePlan(models.Model):
         BED = "BED", _("Individual beds")
         ROOM = "ROOM", _("Entire unit")
 
+    class PricingMode(models.TextChoices):
+        PER_UNIT = "PER_UNIT", _("Per unit")
+        PER_PERSON = "PER_PERSON", _("Per person")
+
     name = models.CharField(max_length=100)
     booking_mode = models.CharField(
         max_length=10,
         choices=BookingMode.choices,
+    )
+    pricing_mode = models.CharField(
+        max_length=12,
+        choices=PricingMode.choices,
+        default=PricingMode.PER_UNIT,
+        help_text=(
+            "За домик: цена правила — за весь номер за ночь. "
+            "За человека: цена правила умножается на число взрослых, "
+            "дети считаются по обычным правилам доплат."
+        ),
     )
 
     room_type = models.ForeignKey(
@@ -314,6 +328,13 @@ class Booking(models.Model):
         blank=True,
     )
     price_overridden = models.BooleanField(default=False)
+    calculated_price = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        help_text="Стоимость по тарифу до ручного изменения итога",
+    )
 
     status = models.CharField(
         max_length=12,

@@ -303,6 +303,18 @@
                     {% endfor %}
                 </div>
 
+                <div class="field full">
+                    <label for="{{ form.manual_total_price.id_for_label }}">{% trans "Final price (manual)" %}</label>
+                    {{ form.manual_total_price }}
+                    <p class="help">
+                        {% if booking and booking.calculated_price %}{% trans "Price by rate" %}: {{ booking.calculated_price }} KGS. {% endif %}
+                        {% trans "Leave empty to use the price calculated by rate. Fill in to set the final amount yourself, for example with a discount." %}
+                    </p>
+                    {% for error in form.manual_total_price.errors %}
+                    <div class="errors">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
                 <div class="field">
                     <label for="{{ form.breakfast_count.id_for_label }}">
                         {% trans "Breakfasts (included in the price)"%}</label>
