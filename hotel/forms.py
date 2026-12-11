@@ -1,7 +1,7 @@
 
 from django import forms
 
-from .models import Bed, Booking, Payment, Room
+from .models import Bed, Booking, DietaryOption, Payment, Room
 from .services import validate_booking
 from django.utils.translation import gettext_lazy as _
 
@@ -38,15 +38,7 @@ class BookingForm(forms.ModelForm):
         label="Dinners needed",
     )
     dietary_requirements = forms.MultipleChoiceField(
-        choices=[
-            ("vegetarian", _("Vegetarian")),
-            ("vegan", _("Vegan")),
-            ("halal", _("Halal")),
-            ("gluten_free", _("Gluten-free")),
-            ("lactose_free", _("Lactose-free")),
-            ("no_pork", _("No pork")),
-            ("other", _("Other")),
-        ],
+        choices=[],
         required=False,
         widget=forms.CheckboxSelectMultiple,
         label=_("Dietary requirements"),
@@ -106,6 +98,7 @@ class BookingForm(forms.ModelForm):
         widgets = {
             "check_in": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
             "check_out": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+            "children_ages": forms.HiddenInput(),
         }
 
     def __init__(self, *args, **kwargs):
@@ -135,6 +128,26 @@ class BookingForm(forms.ModelForm):
             is_active=True,
             room__is_active=True,
         ).select_related("room").order_by("room__number", "number")
+        self.bed_rooms = {
+            str(bed.pk): str(bed.room_id) for bed in self.fields["beds"].queryset
+        }
+
+        # Тип бронирования: по умолчанию «комната целиком»; «отдельные места»
+        # показываем, только если места заведены (или бронь уже такая).
+        if not self.instance.pk:
+            self.fields["booking_mode"].initial = Booking.BookingMode.ROOM
+        if not self.bed_rooms and self.instance.booking_mode != Booking.BookingMode.BED:
+            self.fields["booking_mode"].choices = [
+                choice for choice in self.fields["booking_mode"].choices
+                if choice[0] != Booking.BookingMode.BED
+            ]
+        self.has_beds = bool(self.bed_rooms)
+
+        # Особенности питания — из справочника в администрировании.
+        options = [o.name for o in DietaryOption.objects.filter(is_active=True)]
+        current = list(self.instance.dietary_requirements or []) if self.instance.pk else []
+        options += [value for value in current if value not in options]
+        self.fields["dietary_requirements"].choices = [(o, o) for o in options]
 
     def clean(self):
         cleaned_data = super().clean()

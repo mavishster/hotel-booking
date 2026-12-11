@@ -154,20 +154,16 @@ def validate_booking(booking, beds):
 
     if booking.booking_mode == Booking.BookingMode.BED:
         if not beds:
-            errors["beds"] = "Select at least one active bed for a bed booking."
+            errors["beds"] = "Выберите хотя бы одно место для бронирования мест."
         elif any(bed.room_id != booking.room_id for bed in beds):
-            errors["beds"] = "All selected beds must belong to the selected room."
+            errors["beds"] = "Все выбранные места должны быть в выбранном номере."
         elif any(not bed.is_active for bed in beds):
-            errors["beds"] = "Inactive beds cannot be booked."
+            errors["beds"] = "Неактивные места нельзя бронировать."
         if booking.room_id and len(beds) > booking.room.room_type.capacity:
-            errors["beds"] = "The selected beds exceed this room's capacity."
+            errors["beds"] = "Выбрано больше мест, чем вмещает номер."
     elif booking.booking_mode == Booking.BookingMode.ROOM and beds:
-        errors["beds"] = "Do not select individual beds for a whole-room booking."
+        errors["beds"] = "При бронировании номера целиком места выбирать не нужно."
 
-    if booking.room_id and booking.booking_mode == Booking.BookingMode.ROOM:
-        if booking.adults_count and booking.children_count is not None:
-            if booking.adults_count + booking.children_count > booking.room.room_type.capacity:
-                errors["adults_count"] = "Total guests exceed the room capacity."
 
     if (
         booking.room_id
@@ -187,7 +183,7 @@ def validate_booking(booking, beds):
         )
         if conflicts.exists():
             key = "room" if booking.booking_mode == Booking.BookingMode.ROOM else "beds"
-            errors[key] = "The room or selected beds are already booked for these dates."
+            errors[key] = "Номер или выбранные места уже заняты на эти даты."
 
     if errors:
         raise ValidationError(errors)
@@ -210,7 +206,7 @@ def save_booking_safely(booking, beds, *, using=None):
             room.beds.using(database).filter(pk__in=bed_ids, is_active=True)
         )
         if len(locked_beds) != len(set(bed_ids)):
-            raise ValidationError({"beds": "One or more selected beds are unavailable."})
+            raise ValidationError({"beds": "Одно или несколько выбранных мест недоступны."})
         validate_booking(booking, locked_beds)
         previous_status = None
         if booking.pk:

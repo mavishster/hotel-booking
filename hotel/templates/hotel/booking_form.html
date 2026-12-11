@@ -159,6 +159,30 @@
             cursor: pointer;
         }
 
+        .age-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .age-item {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            font-size: 13px;
+            color: #6b7280;
+        }
+
+        .age-item select {
+            min-width: 130px;
+        }
+
+        .auto-note {
+            font-size: 12px;
+            color: #6b7280;
+            font-weight: normal;
+        }
+
         .price-card {
             margin-top: 24px;
             padding: 20px;
@@ -367,13 +391,31 @@
                     {% endfor %}
                 </div>
 
+                <fieldset class="field full" id="beds-field">
+                    <legend>{% trans "Select beds" %}</legend>
+                    <div class="bed-options">
+                        {% for checkbox in form.beds %}
+                        <label data-bed="{{ checkbox.data.value }}">
+                            {{ checkbox.tag }}
+                            {{ checkbox.choice_label }}
+                        </label>
+
+                        {% endfor %}
+                    </div>
+                    <p class="help" id="beds-empty" hidden>{% trans "There are no beds in this room. Add them in Administration → Beds." %}</p>
+                    <p class="help">{% trans "Select one or more beds in the chosen room." %}</p>
+                    {% for error in form.beds.errors %}
+                    <div class="errors">{{ error }}</div>
+                    {% endfor %}
+                </fieldset>
+
                 <div class="field">
                     <label for="{{ form.status.id_for_label }}">{% trans "Status" %}</label>
                     {{ form.status }}
                     {% for error in form.status.errors %}<div class="errors">{{ error }}</div>{% endfor %}
                 </div>
 
-                <div class="field full">
+                <div class="field full" id="cancellation-field">
                     <label for="{{ form.cancellation_reason.id_for_label }}">{% trans "Cancellation reason" %}</label>
                     {{ form.cancellation_reason }}
                     {% for error in form.cancellation_reason.errors %}<div class="errors">{{ error }}</div>{% endfor %}
@@ -411,16 +453,11 @@
                     {% endfor %}
                 </div>
 
-                <div class="field full">
-                    <label for="{{ form.children_ages.id_for_label }}">{% trans "Age of each child" %}</label>
+                <div class="field full" id="children-ages-field" hidden>
+                    <label>{% trans "Age of each child" %}</label>
                     {{ form.children_ages }}
-                    <p class="help">
-                        {% blocktrans trimmed %}
-                        Enter the age of each child in JSON format, for example [4, 7].
-                        The first child under 7 years old stays free of charge;
-                        other children up to and including 12 years old are charged 50% of the rate.
-                        {% endblocktrans %}
-                    </p>
+                    <div class="age-list" id="age-list"></div>
+                    <p class="help">{% trans "First child under 7 — free; other children up to 12 — 50% of the price; over 12 — full price." %}</p>
                     {% for error in form.children_ages.errors %}
                     <div class="errors">{{ error }}</div>
                     {% endfor %}
@@ -428,7 +465,8 @@
 
                 <div class="field">
                     <label for="{{ form.breakfast_count.id_for_label }}">
-                        {% trans "Breakfasts (included in the price)"%}</label>
+                        {% trans "Breakfasts (included in the price)"%}
+                        <span class="auto-note" id="breakfast-auto-note">· {% trans "calculated automatically, you can change it" %}</span></label>
                     {{ form.breakfast_count }}
                     {% for error in form.breakfast_count.errors %}
                     <div class="errors">{{ error }}</div>
@@ -482,28 +520,6 @@
                     {% endfor %}
                 </div>
 
-                <fieldset class="field full" id="beds-field">
-                    <legend>{% trans "Select beds" %}</legend>
-                    <div class="bed-options">
-                        {% for checkbox in form.beds %}
-                        <label>
-                            {{ checkbox.tag }}
-                            {{ checkbox.choice_label }}
-                        </label>
-                        {% empty %}
-                        <p>{% trans "No active beds available." %}</p>
-                        {% endfor %}
-                    </div>
-                    <p class="help">
-                        {% blocktrans trimmed %}
-                        For an individual-bed booking, select one or more beds in the chosen room.
-                        For a whole-room booking, leave all beds unchecked.
-                        {% endblocktrans %}
-                    </p>
-                    {% for error in form.beds.errors %}
-                    <div class="errors">{{ error }}</div>
-                    {% endfor %}
-                </fieldset>
             </div>
 
             <section class="price-card" id="price-summary" data-other-paid="{{ other_paid|default:0|stringformat:'s' }}">
@@ -570,19 +586,151 @@
         </form>
     </main>
 
+    {{ form.bed_rooms|json_script:"bed-rooms" }}
     <script>
         const modeField = document.getElementById("id_booking_mode");
         const bedsField = document.getElementById("beds-field");
 
+        const roomField = document.getElementById("id_room");
+        const bedRooms = JSON.parse(document.getElementById("bed-rooms").textContent);
+
         function updateBedsVisibility() {
             const isBedBooking = modeField.value === "BED";
             bedsField.hidden = !isBedBooking;
+            let visible = 0;
+            bedsField.querySelectorAll("label[data-bed]").forEach((label) => {
+                const show = bedRooms[label.dataset.bed] === roomField.value;
+                label.hidden = !show;
+                if (show) visible += 1;
+                if (!show) label.querySelector("input").checked = false;
+            });
+            document.getElementById("beds-empty").hidden = visible > 0;
         }
 
         modeField.addEventListener("change", updateBedsVisibility);
+        roomField.addEventListener("change", updateBedsVisibility);
         updateBedsVisibility();
+
+        // Причина отмены нужна только для статуса «Отменено».
+        const statusField = document.getElementById("id_status");
+        const cancellationField = document.getElementById("cancellation-field");
+        function updateCancellation() {
+            cancellationField.hidden = statusField.value !== "CANCELLED" &&
+                !document.getElementById("id_cancellation_reason").value;
+        }
+        statusField.addEventListener("change", updateCancellation);
+        updateCancellation();
     </script>
     {{ price_labels|json_script:"price-labels" }}
+    <script>
+        (function () {
+            const L = JSON.parse(document.getElementById("price-labels").textContent);
+            const countField = document.getElementById("id_children_count");
+            const agesField = document.getElementById("id_children_ages");
+            const wrap = document.getElementById("children-ages-field");
+            const list = document.getElementById("age-list");
+            let ages = [];
+            try {
+                const parsed = JSON.parse(agesField.value || "[]");
+                if (Array.isArray(parsed)) ages = parsed;
+            } catch (e) {}
+
+            const yearsLabel = (n) => {
+                if (n === 0) return L.under_one;
+                const n10 = n % 10, n100 = n % 100;
+                let word = L.years_many;
+                if (n10 === 1 && n100 !== 11) word = L.years_one;
+                else if (n10 >= 2 && n10 <= 4 && (n100 < 10 || n100 >= 20)) word = L.years_few;
+                return n + " " + word;
+            };
+
+            function sync() {
+                const values = [...list.querySelectorAll("select")]
+                    .map((select) => select.value)
+                    .filter((value) => value !== "")
+                    .map(Number);
+                agesField.value = JSON.stringify(values);
+                agesField.dispatchEvent(new Event("input", {bubbles: true}));
+            }
+
+            function render() {
+                const count = Math.max(0, Math.min(20, parseInt(countField.value || "0", 10) || 0));
+                const current = [...list.querySelectorAll("select")].map((select) => select.value);
+                list.replaceChildren();
+                for (let i = 0; i < count; i++) {
+                    const item = document.createElement("label");
+                    item.className = "age-item";
+                    item.append(L.child_n + " " + (i + 1));
+                    const select = document.createElement("select");
+                    const empty = document.createElement("option");
+                    empty.value = "";
+                    empty.textContent = L.choose_age;
+                    select.appendChild(empty);
+                    for (let age = 0; age <= 17; age++) {
+                        const option = document.createElement("option");
+                        option.value = String(age);
+                        option.textContent = yearsLabel(age);
+                        select.appendChild(option);
+                    }
+                    const previous = current[i] !== undefined ? current[i] : (ages[i] !== undefined ? String(ages[i]) : "");
+                    select.value = previous;
+                    select.required = true;
+                    select.addEventListener("change", sync);
+                    item.appendChild(select);
+                    list.appendChild(item);
+                }
+                wrap.hidden = count === 0;
+                sync();
+            }
+
+            countField.addEventListener("input", render);
+            render();
+        })();
+
+        (function () {
+            // Завтраки: гости × ночи, пока админ не изменил число вручную.
+            const field = (id) => document.getElementById(id);
+            const breakfast = field("id_breakfast_count");
+            const note = field("breakfast-auto-note");
+            let manual = false;
+
+            function expected() {
+                const adults = parseInt(field("id_adults_count").value || "0", 10) || 0;
+                const children = parseInt(field("id_children_count").value || "0", 10) || 0;
+                const start = field("id_check_in").value, end = field("id_check_out").value;
+                if (!start || !end) return null;
+                const nights = Math.round((new Date(end) - new Date(start)) / 86400000);
+                if (nights <= 0) return null;
+                return (adults + children) * nights;
+            }
+
+            const initial = expected();
+            if ({% if booking %}true{% else %}false{% endif %} && initial !== null &&
+                    Number(breakfast.value || 0) !== initial) {
+                manual = true;
+            }
+
+            function update() {
+                note.hidden = manual;
+                if (manual) return;
+                const value = expected();
+                if (value !== null && String(value) !== breakfast.value) {
+                    breakfast.value = value;
+                    breakfast.dispatchEvent(new Event("input", {bubbles: true}));
+                }
+            }
+
+            breakfast.addEventListener("input", (event) => {
+                if (event.isTrusted) manual = true;
+                note.hidden = manual;
+            });
+            ["id_adults_count", "id_children_count", "id_check_in", "id_check_out"].forEach((id) => {
+                field(id).addEventListener("input", update);
+                field(id).addEventListener("change", update);
+            });
+            update();
+        })();
+    </script>
     <script>
         (function () {
             const form = document.querySelector("form.card");

@@ -3,7 +3,7 @@ from django import forms
 from django.contrib import admin
 from django.http import JsonResponse
 from django.urls import path, reverse
-from .models import Bed, Booking, Payment, RatePlan, RateRule, Room, RoomType
+from .models import Bed, Booking, DietaryOption, Payment, RatePlan, RateRule, Room, RoomType
 from .services import save_booking_safely, validate_booking
 
 
@@ -12,6 +12,13 @@ admin.site.register(Room)
 admin.site.register(Bed)
 admin.site.register(RatePlan)
 admin.site.register(RateRule)
+
+
+@admin.register(DietaryOption)
+class DietaryOptionAdmin(admin.ModelAdmin):
+    list_display = ("name", "is_active", "sort_order")
+    list_editable = ("is_active", "sort_order")
+    search_fields = ("name",)
 
 
 @admin.register(Payment)

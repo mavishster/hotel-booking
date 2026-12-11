@@ -774,5 +774,39 @@ msgstr[0] "Вместе с бронью будет удалена %(counter)s о
 msgstr[1] "Вместе с бронью будут удалены %(counter)s оплаты."
 msgstr[2] "Вместе с бронью будут удалены %(counter)s оплат."
 
+msgid "Child"
+msgstr "Ребёнок"
+
+msgid "— age —"
+msgstr "— возраст —"
+
+msgid "under 1 year"
+msgstr "до 1 года"
+
+msgid "year"
+msgstr "год"
+
+msgid "years (2-4)"
+msgstr "года"
+
+msgid "years"
+msgstr "лет"
+
+msgid "There are no beds in this room. Add them in Administration → Beds."
+msgstr "В этом номере нет мест. Их можно добавить в Администрировании → Beds."
+
+msgid "Select one or more beds in the chosen room."
+msgstr "Отметьте одно или несколько мест в выбранном номере."
+
+msgid ""
+"First child under 7 — free; other children up to 12 — 50%% of the price; "
+"over 12 — full price."
+msgstr ""
+"Первый ребёнок до 7 лет — бесплатно; остальные дети до 12 лет — 50%% цены; "
+"старше 12 лет — полная цена."
+
+msgid "calculated automatically, you can change it"
+msgstr "считается автоматически, можно изменить"
+
 #~ msgid "Entire glamping unit"
 #~ msgstr "Комната целиком"

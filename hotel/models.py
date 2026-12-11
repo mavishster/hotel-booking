@@ -16,6 +16,21 @@ class RoomType(models.Model):
         return self.name
 
 
+class DietaryOption(models.Model):
+    """Вариант особенностей питания (редактируется в администрировании)."""
+    name = models.CharField("Название", max_length=100, unique=True)
+    is_active = models.BooleanField("Активен", default=True)
+    sort_order = models.PositiveSmallIntegerField("Порядок", default=0)
+
+    class Meta:
+        ordering = ["sort_order", "name"]
+        verbose_name = "Особенность питания"
+        verbose_name_plural = "Особенности питания"
+
+    def __str__(self):
+        return self.name
+
+
 class Room(models.Model):
     room_type = models.ForeignKey(
         RoomType,
@@ -404,7 +419,7 @@ class Booking(models.Model):
                 and previous_status != self.status
                 and self.status not in self.STATUS_TRANSITIONS[previous_status]
             ):
-                errors["status"] = "This status change is not allowed."
+                errors["status"] = "Такая смена статуса недопустима."
 
         if self.status == self.Status.CANCELLED and not (self.cancellation_reason or "").strip():
             if self.pk:
@@ -414,7 +429,7 @@ class Booking(models.Model):
             else:
                 previous_reason = ""
             if not previous_reason:
-                errors["cancellation_reason"] = "A cancellation reason is required."
+                errors["cancellation_reason"] = "Укажите причину отмены."
      
         if errors:
             raise ValidationError(errors)
@@ -465,11 +480,11 @@ class Booking(models.Model):
         if new_status == self.status:
             return
         if new_status not in self.STATUS_TRANSITIONS.get(self.status, set()):
-            raise ValidationError({"status": "This status change is not allowed."})
+            raise ValidationError({"status": "Такая смена статуса недопустима."})
         self.status = new_status
         if new_status == self.Status.CANCELLED:
             if not reason.strip():
-                raise ValidationError({"cancellation_reason": "A cancellation reason is required."})
+                raise ValidationError({"cancellation_reason": "Укажите причину отмены."})
             self.cancellation_reason = reason.strip()
             self.cancelled_at = timezone.now()
         self.full_clean(exclude=["beds"])

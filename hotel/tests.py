@@ -852,3 +852,40 @@ class DeleteBookingAndPaymentTests(TestCase):
         detail = self.client.get(reverse("booking_detail", args=[self.booking.pk])).content.decode()
         self.assertIn('name="amount"', detail)
         self.assertNotIn('value="2500.00"', detail)
+
+
+class BookingFormOptionsTests(TestCase):
+    def setUp(self):
+        room_type = RoomType.objects.create(name="Burnhouse", capacity=3)
+        self.room = Room.objects.create(room_type=room_type, number="B1")
+
+    def test_default_mode_is_whole_room_and_bed_mode_hidden_without_beds(self):
+        form = BookingForm()
+        self.assertEqual(form.fields["booking_mode"].initial, Booking.BookingMode.ROOM)
+        values = [value for value, _label in form.fields["booking_mode"].choices]
+        self.assertNotIn(Booking.BookingMode.BED, values)
+
+    def test_bed_mode_available_when_beds_exist(self):
+        Bed.objects.create(room=self.room, number=1)
+        values = [value for value, _label in BookingForm().fields["booking_mode"].choices]
+        self.assertIn(Booking.BookingMode.BED, values)
+
+    def test_dietary_options_come_from_admin_list(self):
+        from .models import DietaryOption
+        DietaryOption.objects.create(name="Без сахара")
+        DietaryOption.objects.create(name="Скрытый", is_active=False)
+        names = [value for value, _label in BookingForm().fields["dietary_requirements"].choices]
+        self.assertIn("Без сахара", names)
+        self.assertIn("Халяль", names)  # seeded by migration
+        self.assertNotIn("Скрытый", names)
+
+    def test_existing_value_kept_when_option_disabled(self):
+        from .models import DietaryOption
+        DietaryOption.objects.filter(name="Халяль").update(is_active=False)
+        booking = Booking.objects.create(
+            room=self.room, booking_mode=Booking.BookingMode.ROOM,
+            check_in=date(2026, 12, 11), check_out=date(2026, 12, 12),
+            adults_count=1, dietary_requirements=["Халяль"],
+        )
+        names = [value for value, _label in BookingForm(instance=booking).fields["dietary_requirements"].choices]
+        self.assertIn("Халяль", names)
