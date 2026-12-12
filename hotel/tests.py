@@ -1003,7 +1003,8 @@ class MealPricesTests(TestCase):
             lunch_count=2, lunch_amount="1000", manual_total_price="5500",
         ))
         booking = Booking.objects.get()
-        self.assertEqual(booking.total_price, Decimal("5500.00"))
+        # ручная цена — только проживание, обеды прибавляются
+        self.assertEqual(booking.total_price, Decimal("6500.00"))
         self.assertEqual(booking.calculated_price, Decimal("6000.00"))
 
     def test_no_meal_prices_keeps_old_behaviour(self):
@@ -1205,3 +1206,42 @@ class TransferAndPaymentMethodTests(TestCase):
         self.assertIn("Наличные", page)
         self.assertIn("Безналичные", page)
         self.assertNotIn("Онлайн", page)
+
+
+class ManualStayPriceWithExtrasTests(TestCase):
+    def setUp(self):
+        user = get_user_model().objects.create_user("stay", password="pass-12345")
+        self.client.force_login(user)
+        room_type = RoomType.objects.create(name="Barnhouse", capacity=3)
+        self.room = Room.objects.create(room_type=room_type, number="B3")
+        plan = RatePlan.objects.create(name="B", booking_mode="ROOM", pricing_mode="PER_PERSON", room_type=room_type)
+        RateRule.objects.create(rate_plan=plan, name="Базовая", is_base=True, price=Decimal("2500"))
+
+    def data(self, **extra):
+        data = {
+            "guest_name": "CHRIS", "room": self.room.pk, "booking_mode": "ROOM",
+            "check_in": "2026-12-11", "check_out": "2026-12-12", "booking_source": "Телефон",
+            "adults_count": 2, "children_count": 1, "children_ages": "[5]", "status": "CONFIRMED",
+        }
+        data.update(extra)
+        return data
+
+    def test_transfer_added_on_top_of_manual_stay_price(self):
+        self.client.post(reverse("booking_create"), self.data(
+            manual_total_price="4000", has_transfer="on", transfer_amount="3000",
+        ))
+        booking = Booking.objects.get()
+        self.assertEqual(booking.total_price, Decimal("7000.00"))
+        self.assertEqual(booking.calculated_price, Decimal("8000.00"))
+        edit = self.client.get(reverse("booking_edit", args=[booking.pk]))
+        self.assertContains(edit, 'name="manual_total_price" value="4000.00"')
+
+    def test_transfer_added_later_is_not_lost(self):
+        self.client.post(reverse("booking_create"), self.data(manual_total_price="4000"))
+        booking = Booking.objects.get()
+        self.assertEqual(booking.total_price, Decimal("4000.00"))
+        self.client.post(reverse("booking_edit", args=[booking.pk]), self.data(
+            manual_total_price="4000", has_transfer="on", transfer_amount="3000", dinner_amount="500",
+        ))
+        booking.refresh_from_db()
+        self.assertEqual(booking.total_price, Decimal("7500.00"))

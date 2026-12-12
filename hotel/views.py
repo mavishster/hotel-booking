@@ -49,6 +49,7 @@ def _price_labels(request):
         "lunches_label": _("Lunches"),
         "pcs": _("pcs."),
         "transfer": _("Transfer"),
+        "total_with_extras": _("Total with meals and transfer"),
         "dinners_label": _("Dinners"),
         "child_n": _("Child"),
         "choose_age": _("— age —"),

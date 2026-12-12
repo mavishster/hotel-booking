@@ -908,5 +908,20 @@ msgstr "Питание и трансферы"
 msgid "Dates"
 msgstr "Даты"
 
+msgid "Stay price (manual)"
+msgstr "Стоимость проживания вручную"
+
+msgid ""
+"Leave empty to use the price by rate. Enter an amount to set the stay price "
+"yourself, for example with a discount. Meals and transfer are added "
+"automatically."
+msgstr ""
+"Оставьте пустым — будет цена по тарифу. Впишите сумму, чтобы задать цену "
+"проживания самостоятельно, например со скидкой. Питание и трансфер "
+"прибавятся автоматически."
+
+msgid "Total with meals and transfer"
+msgstr "Итого с питанием и трансфером"
+
 #~ msgid "Entire glamping unit"
 #~ msgstr "Комната целиком"

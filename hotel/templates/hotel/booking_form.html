@@ -331,6 +331,11 @@
             }
         }
 
+        .price-final-total {
+            margin: 6px 0 0;
+            font-weight: bold;
+        }
+
         .price-label-gap {
             margin-top: 18px;
         }
@@ -711,13 +716,14 @@
                         </table>
                     </div>
                     <div class="price-final">
-                        <label for="{{ form.manual_total_price.id_for_label }}">{% trans "Final price" %}</label>
+                        <label for="{{ form.manual_total_price.id_for_label }}">{% trans "Stay price (manual)" %}</label>
                         <div class="price-input">
                             {{ form.manual_total_price }}
                             <span>KGS</span>
                         </div>
-                        <p class="help">{% trans "Leave empty to use the price by rate. Enter an amount to set the final price yourself, for example with a discount." %}</p>
+                        <p class="help">{% trans "Leave empty to use the price by rate. Enter an amount to set the stay price yourself, for example with a discount. Meals and transfer are added automatically." %}</p>
                         <p class="price-discount" id="price-discount" hidden></p>
+                        <p class="price-final-total" id="price-final-total" hidden></p>
                         {% for error in form.manual_total_price.errors %}
                         <div class="errors">{{ error }}</div>
                         {% endfor %}
@@ -937,6 +943,7 @@
             const prepayment = el("id_prepayment_amount");
             const balance = el("price-balance");
             let calculatedTotal = null;
+            let extrasTotal = 0;
             let timer = null;
             let requestId = 0;
 
@@ -971,7 +978,10 @@
 
             function updateBalance() {
                 const manualValue = manual && manual.value !== "" ? Number(manual.value) : null;
-                const finalTotal = manualValue !== null && !Number.isNaN(manualValue) ? manualValue : calculatedTotal;
+                const finalTotal = manualValue !== null && !Number.isNaN(manualValue) ? manualValue + extrasTotal : calculatedTotal;
+                const finalLine = el("price-final-total");
+                finalLine.hidden = !(manualValue !== null && !Number.isNaN(manualValue) && extrasTotal);
+                finalLine.textContent = L.total_with_extras + ": " + money(finalTotal || 0);
                 const prepaid = prepayment && prepayment.value !== "" ? Number(prepayment.value) : 0;
                 const otherPaid = Number(el("price-summary").dataset.otherPaid || 0);
                 if (finalTotal === null || Number.isNaN(prepaid)) {
@@ -993,7 +1003,8 @@
                     discount.hidden = true;
                     return;
                 }
-                const diff = calculatedTotal - manualValue;
+                const diff = calculatedTotal - (manualValue + extrasTotal);
+                const stayByRate = calculatedTotal - extrasTotal;
                 if (diff === 0) {
                     discount.hidden = true;
                     return;
@@ -1001,7 +1012,7 @@
                 discount.hidden = false;
                 discount.style.color = diff > 0 ? "#047857" : "#b45309";
                 discount.textContent = diff > 0
-                    ? L.discount + ": " + money(diff) + " (" + Math.round(diff / calculatedTotal * 100) + "%)"
+                    ? L.discount + ": " + money(diff) + (stayByRate > 0 ? " (" + Math.round(diff / stayByRate * 100) + "%)" : "")
                     : L.markup + ": " + money(-diff);
             }
 
@@ -1079,7 +1090,8 @@
                     });
                     rows.appendChild(tr);
                 }
-                const total = Number(data.total) + mealsTotal + transferAmount;
+                extrasTotal = mealsTotal + transferAmount;
+                const total = Number(data.total) + extrasTotal;
                 el("price-total").textContent = money(total);
                 calculatedTotal = total;
                 updateDiscount();

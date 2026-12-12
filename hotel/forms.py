@@ -77,7 +77,7 @@ class BookingForm(forms.ModelForm):
         max_digits=10,
         decimal_places=2,
         required=False,
-        label=_("Final price (manual)"),
+        label=_("Stay price (manual)"),
     )
 
     class Meta:
@@ -152,7 +152,12 @@ class BookingForm(forms.ModelForm):
             str(room.pk): str(room.room_type_id) for room in self.fields["room"].queryset
         }
         if self.instance.pk and self.instance.price_overridden:
-            self.fields["manual_total_price"].initial = self.instance.total_price
+            # В поле — только проживание: питание и трансфер прибавляются отдельно.
+            self.fields["manual_total_price"].initial = (
+                self.instance.total_price
+                - self.instance.meals_total
+                - self.instance.transfer_total
+            )
         if self.instance.pk:
             prepayment = self.instance.payments.filter(
                 is_prepayment=True,
@@ -236,12 +241,17 @@ class BookingForm(forms.ModelForm):
         return cleaned_data
 
     def apply_price(self, booking, calculated_total):
-        """Сохраняет расчётную цену и, если указан, ручной итог."""
-        manual_total = self.cleaned_data.get("manual_total_price")
-        calculated_total = calculated_total + booking.meals_total + booking.transfer_total
+        """Сохраняет расчётную цену и итог.
+
+        Ручная сумма — это цена проживания; питание и трансфер
+        прибавляются к ней всегда.
+        """
+        manual_stay = self.cleaned_data.get("manual_total_price")
+        extras = booking.meals_total + booking.transfer_total
+        calculated_total = calculated_total + extras
         booking.calculated_price = calculated_total
-        if manual_total is not None:
-            booking.total_price = manual_total
+        if manual_stay is not None:
+            booking.total_price = manual_stay + extras
             booking.price_overridden = True
         else:
             booking.total_price = calculated_total
