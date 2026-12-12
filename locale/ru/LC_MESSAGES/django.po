@@ -936,5 +936,18 @@ msgstr ""
 "Вход временно заблокирован после нескольких неверных паролей. Попробуйте "
 "через час или попросите администратора разблокировать."
 
+msgid ""
+"Occupied nights and their cost in the selected period. If a booking crosses "
+"the period boundary, only its nights inside the period are counted."
+msgstr ""
+"Занятые ночи и их стоимость за выбранный период. Если бронь переходит через "
+"границу периода, считаются только ночи внутри периода."
+
+msgid "nights occupied"
+msgstr "ночей занято"
+
+msgid "Total for all rooms"
+msgstr "Итого по всем номерам"
+
 #~ msgid "Entire glamping unit"
 #~ msgstr "Комната целиком"

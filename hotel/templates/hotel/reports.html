@@ -157,6 +157,9 @@
         .legend i { display: inline-block; width: 9px; height: 9px; margin-right: 5px; border-radius: 3px; background: #4263eb; }
         .legend .refund-key { background: #f79009; }
         .room-list, .mix-list { display: grid; gap: 15px; }
+        .room-amount { font-weight: 700; color: inherit; white-space: nowrap; }
+        .room-meta { font-size: 13px; color: #667085; }
+        .room-total { border-top: 1px solid #e4e7ec; padding-top: 12px; }
         .room-row, .mix-row { display: grid; gap: 7px; }
         .row-heading { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
         .track { height: 8px; overflow: hidden; border-radius: 10px; background: #eef0f4; }
@@ -266,7 +269,7 @@
                             <div class="day-column" title="{{ item.day|date:'d M Y' }}: {{ item.amount|floatformat:"-2g" }} KGS">
                                 <div class="bar-track">
                                     {% if item.amount %}
-                                    <div class="bar{% if item.amount < 0 %} refund{% endif %}" style="height:{{ item.height }}%"></div>
+                                    <div class="bar{% if item.amount < 0 %} refund{% endif %}" style="height:{{ item.height|stringformat:"s" }}%"></div>
                                     {% endif %}
                                 </div>
                                 <span class="day-label">{{ item.day|date:"j" }}</span>
@@ -279,16 +282,21 @@
 
                 <article class="panel">
                     <div class="panel-heading">
-                        <div><h2>{% trans "Occupancy by room" %}</h2><p>{% trans "Bed bookings count selected beds; whole-room bookings count all active beds." %}</p></div>
+                        <div><h2>{% trans "Occupancy by room" %}</h2><p>{% trans "Occupied nights and their cost in the selected period. If a booking crosses the period boundary, only its nights inside the period are counted." %}</p></div>
                     </div>
                     {% if room_chart %}
                     <div class="room-list">
                         {% for item in room_chart %}
                         <div class="room-row">
-                            <div class="row-heading"><strong>{% trans "Room" %} {{ item.room.number }}</strong><span>{{ item.percent }}% · {{ item.unit_nights }} / {{ item.total_unit_nights }} {% trans "unit-nights" %}</span></div>
-                            <div class="track"><div class="fill" style="width:{{ item.percent }}%"></div></div>
+                            <div class="row-heading"><strong>{{ item.room.number }}</strong><span class="room-amount">{{ item.amount|floatformat:"-2g" }} KGS</span></div>
+                            <div class="track"><div class="fill" style="width:{{ item.percent|stringformat:"s" }}%"></div></div>
+                            <div class="room-meta">{{ item.percent }}% · {{ item.unit_nights }} / {{ item.total_unit_nights }} {% trans "nights occupied" %}</div>
                         </div>
                         {% endfor %}
+                        <div class="room-row room-total">
+                            <div class="row-heading"><strong>{% trans "Total for all rooms" %}</strong><span class="room-amount">{{ rooms_total_amount|floatformat:"-2g" }} KGS</span></div>
+                            <div class="room-meta">{{ occupancy_percent }}% · {{ occupied_unit_nights }} / {{ total_unit_nights }} {% trans "nights occupied" %}</div>
+                        </div>
                     </div>
                     {% else %}<p class="empty">{% trans "No active rooms to report." %}</p>{% endif %}
                 </article>
@@ -302,7 +310,7 @@
                         {% for item in booking_statuses %}
                         <div class="mix-row">
                             <div class="row-heading"><span>{{ item.label }}</span><strong>{{ item.count }}</strong></div>
-                            <div class="track"><div class="fill" style="width:{{ item.width }}%"></div></div>
+                            <div class="track"><div class="fill" style="width:{{ item.width|stringformat:"s" }}%"></div></div>
                         </div>
                         {% endfor %}
                     </div>
@@ -315,7 +323,7 @@
                         {% for item in booking_sources %}
                         <div class="mix-row">
                             <div class="row-heading"><span>{{ item.label }}</span><strong>{{ item.count }}</strong></div>
-                            <div class="track"><div class="fill" style="width:{{ item.width }}%"></div></div>
+                            <div class="track"><div class="fill" style="width:{{ item.width|stringformat:"s" }}%"></div></div>
                         </div>
                         {% endfor %}
                     </div>
@@ -328,7 +336,7 @@
                         {% for item in booking_plans %}
                         <div class="mix-row">
                             <div class="row-heading"><span>{{ item.label }}</span><strong>{{ item.count }}</strong></div>
-                            <div class="track"><div class="fill" style="width:{{ item.width }}%"></div></div>
+                            <div class="track"><div class="fill" style="width:{{ item.width|stringformat:"s" }}%"></div></div>
                         </div>
                         {% endfor %}
                     </div>

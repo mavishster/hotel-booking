@@ -1346,3 +1346,32 @@ class SecurityAndAuditTests(TestCase):
         page = self.client.get(reverse("booking_create")).content.decode()
         self.assertIn('type="hidden" name="booking_mode" value="ROOM"', page)
         self.assertNotIn("Тип бронирования</label>", page)
+
+
+class RoomAmountsReportTests(TestCase):
+    def setUp(self):
+        user = get_user_model().objects.create_user("rep", password="pass-12345")
+        self.client.force_login(user)
+        room_type = RoomType.objects.create(name="Barnhouse", capacity=3)
+        self.b1 = Room.objects.create(room_type=room_type, number="Barnhouse 1")
+        self.b2 = Room.objects.create(room_type=room_type, number="Barnhouse 2")
+
+    def book(self, room, start, end, total, status=Booking.Status.CONFIRMED):
+        return Booking.objects.create(
+            room=room, booking_mode="ROOM", check_in=start, check_out=end,
+            adults_count=1, total_price=Decimal(total), status=status, cancellation_reason="x",
+        )
+
+    def test_amounts_per_room_and_total(self):
+        self.book(self.b1, date(2026, 12, 10), date(2026, 12, 12), "5000")   # 2 ночи в декабре
+        self.book(self.b1, date(2026, 12, 30), date(2027, 1, 3), "8000")    # 2 из 4 ночей в декабре
+        self.book(self.b2, date(2026, 12, 5), date(2026, 12, 6), "2500")
+        self.book(self.b2, date(2026, 12, 20), date(2026, 12, 21), "9999", Booking.Status.CANCELLED)
+        response = self.client.get(reverse("reports"), {"start_date": "2026-12-01", "end_date": "2026-12-31"})
+        rows = {item["room"].number: item for item in response.context["room_chart"]}
+        self.assertEqual(rows["Barnhouse 1"]["amount"], Decimal("9000.00"))  # 5000 + 8000 × 2/4
+        self.assertEqual(rows["Barnhouse 1"]["unit_nights"], 4)
+        self.assertEqual(rows["Barnhouse 2"]["amount"], Decimal("2500.00"))
+        self.assertEqual(response.context["rooms_total_amount"], Decimal("11500.00"))
+        self.assertContains(response, "Итого по всем номерам")
+        self.assertContains(response, "11 500 KGS")

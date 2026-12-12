@@ -279,6 +279,8 @@ def reports(request):
         for room_id, bed_ids in active_beds_by_room.items()
     }
     occupied_units_by_room = {room.pk: {} for room in active_rooms}
+    # Сумма по номеру за период: доля стоимости брони за ночи внутри периода.
+    amount_by_room = {room.pk: Decimal("0.00") for room in active_rooms}
     occupancy_bookings = (
         Booking.objects.filter(
             room__in=active_rooms,
@@ -304,7 +306,13 @@ def reports(request):
             }
         first_night = max(start_date, booking.check_in)
         last_night = min(end_date + timedelta(days=1), booking.check_out)
-        for offset in range((last_night - first_night).days):
+        nights_in_period = (last_night - first_night).days
+        booking_nights = (booking.check_out - booking.check_in).days
+        if booking.total_price and booking_nights > 0 and nights_in_period > 0:
+            amount_by_room[room_id] += (
+                booking.total_price * nights_in_period / booking_nights
+            )
+        for offset in range(nights_in_period):
             night = first_night + timedelta(days=offset)
             occupied_units_by_room[room_id].setdefault(night, set()).update(
                 occupied_units
@@ -332,9 +340,10 @@ def reports(request):
             "unit_nights": unit_nights,
             "total_unit_nights": total_room_unit_nights,
             "percent": round(unit_nights / total_room_unit_nights * 100, 1),
+            "amount": amount_by_room[room.pk].quantize(Decimal("0.01")),
         })
     room_chart.sort(key=lambda item: (-item["unit_nights"], item["room"].number))
-    room_chart = room_chart[:8]
+    rooms_total_amount = sum((item["amount"] for item in room_chart), Decimal("0.00"))
 
     status_counts = report_bookings.values("status").annotate(total=Count("id")).order_by()
     status_labels = dict(Booking.Status.choices)
@@ -392,6 +401,7 @@ def reports(request):
         "report_days": len(days),
         "booking_count": report_bookings.count(),
         "booked_revenue": booked_revenue,
+        "rooms_total_amount": rooms_total_amount,
         "net_collected": net_collected,
         "occupancy_percent": occupancy_percent,
         "occupied_unit_nights": occupied_unit_nights,
