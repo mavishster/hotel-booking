@@ -12,7 +12,7 @@
      без него копию не расшифровать.
 3. **Actions → Backup → Run workflow** — первый запуск вручную, чтобы проверить.
    Если шаг «Dump» упал с ошибкой про версию сервера, поменяйте `PG_IMAGE`
-   в `.github/workflows/backup.yml` на версию Postgres из Neon (например `postgres:18`).
+   в `.github/workflows/backup.yml` на версию Postgres из Neon (например `postgres:19`).
 
 Репозиторий публичный: файл копии без пароля бесполезен — он зашифрован (AES-256).
 

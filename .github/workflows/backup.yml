@@ -29,7 +29,7 @@ jobs:
         env:
           DB: ${{ secrets.BACKUP_DATABASE_URL }}
           PASS: ${{ secrets.BACKUP_PASSPHRASE }}
-          PG_IMAGE: postgres:17   # версия должна быть не ниже версии Postgres в Neon
+          PG_IMAGE: postgres:18   # версия должна быть не ниже версии Postgres в Neon (сейчас 18)
         run: |
           set -euo pipefail
           name="hotel-$(date -u +%Y-%m-%d).dump"
