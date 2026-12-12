@@ -1,0 +1,233 @@
+{% extends "hotel/base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Money" %}{% endblock %}
+{% block topbar_title %}{% trans "Money" %}{% endblock %}
+{% block topbar_subtitle %}{% trans "Guest debts and daily cash" %}{% endblock %}
+
+{% block extra_css %}
+        .tabs { display: inline-flex; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: #fff; }
+        .tabs a { padding: 10px 16px; color: var(--text); text-decoration: none; font-weight: 500; }
+        .tabs a + a { border-left: 1px solid var(--border); }
+        .tabs a.active { background: var(--primary); color: #fff; font-weight: 600; }
+        .tabs .badge { margin-left: 6px; padding: 1px 7px; border-radius: 10px; background: #fee4e2; color: #b42318; font-size: 12px; }
+        .tabs a.active .badge { background: #ffffff33; color: #fff; }
+        .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 18px; }
+        .toolbar form { display: flex; gap: 8px; }
+        .toolbar input[type=date] {
+            min-height: 40px; padding: 8px 10px; border: 1px solid var(--border);
+            border-radius: 8px; font: inherit; background: #fff; color: var(--text);
+        }
+        .button.active { border-color: var(--primary); color: var(--primary); font-weight: 600; }
+        .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
+        .card, .panel {
+            min-width: 0; border: 1px solid var(--border); border-radius: 14px;
+            background: var(--surface); box-shadow: 0 3px 12px #18223005;
+        }
+        .card { padding: 16px 18px; color: inherit; text-decoration: none; }
+        .card-label { margin: 0 0 8px; color: var(--muted); font-size: 13px; }
+        .card-value { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -.5px; white-space: nowrap; }
+        .card-value.red { color: #b42318; }
+        .card-note { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
+        .panel { padding: 20px; margin-bottom: 18px; }
+        .panel h2 { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+        .panel h2 small { color: #b42318; font-size: 15px; }
+        .empty { margin: 0; color: var(--muted); font-size: 14px; }
+        .table-scroll { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        th, td { padding: 10px 8px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+        th { color: var(--muted); font-size: 12px; font-weight: 600; white-space: nowrap; }
+        tr:last-child td { border-bottom: 0; }
+        td.num, th.num { text-align: right; white-space: nowrap; }
+        td a { color: var(--text); font-weight: 600; text-decoration: none; }
+        td a:hover { color: var(--primary); }
+        .sub { display: block; color: var(--muted); font-size: 12px; font-weight: 400; margin-top: 2px; }
+        .sub a { color: inherit; font-weight: 400; }
+        .due { color: #b42318; font-weight: 700; }
+        .refund { color: #b42318; }
+        .tag { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 10px; background: #fef0c7; color: #93370d; font-size: 12px; }
+        .tag.grey { background: #f2f4f7; color: #344054; }
+        .only-mobile { display: none; }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 18px; }
+        .grid-2 .panel { margin-bottom: 0; }
+        .split { display: grid; gap: 10px; }
+        .split-row { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--border); font-size: 14px; }
+        .split-row:last-child { border-bottom: 0; padding-bottom: 0; }
+        .split-row b { white-space: nowrap; }
+        .split-row .sub { margin: 0; }
+        @media (max-width: 1100px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid-2 { grid-template-columns: 1fr; } }
+        @media (max-width: 700px) {
+            .stats { gap: 10px; }
+            .card { padding: 14px; }
+            .card-value { font-size: 20px; }
+            .panel { padding: 16px; }
+            .tabs { display: flex; }
+            .tabs a { flex: 1; text-align: center; padding: 10px 8px; }
+            .stack thead { display: none; }
+            .stack, .stack tbody, .stack tr, .stack td { display: block; width: 100%; }
+            .stack tr { position: relative; padding: 10px 0; border-bottom: 1px solid var(--border); }
+            .stack tr:last-child { border-bottom: 0; }
+            .stack td { padding: 2px 0; border: 0; }
+            .stack td.num { text-align: left; }
+            .stack td.amount { position: absolute; top: 10px; right: 0; width: auto; text-align: right; }
+            .stack td.hide-mobile, .only-desktop { display: none; }
+            .only-mobile { display: inline; }
+        }
+{% endblock %}
+
+{% block content %}
+<div class="page-heading">
+    <div>
+        <h1>{% trans "Money" %}</h1>
+        <p class="subtitle">{% trans "Who still owes and what came into the cash desk." %}</p>
+    </div>
+    <nav class="tabs">
+        <a href="?tab=debts"{% if tab == 'debts' %} class="active"{% endif %}>{% trans "Guest debts" %}{% if debts_count %}<span class="badge">{{ debts_count }}</span>{% endif %}</a>
+        <a href="?tab=cash"{% if tab == 'cash' %} class="active"{% endif %}>{% trans "Cash desk" %}</a>
+    </nav>
+</div>
+
+{% if tab == 'debts' %}
+<div class="stats">
+    <div class="card">
+        <p class="card-label">{% trans "Total owed" %}</p>
+        <p class="card-value red">{{ debts_total|floatformat:"-2g" }} KGS</p>
+        <p class="card-note">{% blocktrans count counter=debts_count %}{{ counter }} booking{% plural %}{{ counter }} bookings{% endblocktrans %}</p>
+    </div>
+    {% for key, group in groups.items %}{% if key != 'later' %}
+    <a class="card" href="#group-{{ key }}">
+        <p class="card-label">{{ group.title }}</p>
+        <p class="card-value{% if key == 'left' and group.sum %} red{% endif %}">{{ group.sum|floatformat:"-2g" }} KGS</p>
+        <p class="card-note">{% blocktrans count counter=group.items|length %}{{ counter }} booking{% plural %}{{ counter }} bookings{% endblocktrans %}</p>
+    </a>
+    {% endif %}{% endfor %}
+</div>
+
+{% for key, group in groups.items %}
+{% if group.items %}
+<section class="panel" id="group-{{ key }}">
+    <h2>{{ group.title }} <small>{{ group.sum|floatformat:"-2g" }} KGS</small></h2>
+    <div class="table-scroll">
+        <table class="stack">
+            <thead>
+                <tr>
+                    <th>{% trans "Guest" %}</th>
+                    <th>{% trans "Dates" %}</th>
+                    <th class="num">{% trans "Total" %}</th>
+                    <th class="num">{% trans "Paid" %}</th>
+                    <th class="num">{% trans "Balance" %}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for booking in group.items %}
+                <tr>
+                    <td>
+                        <a href="{% url 'booking_detail' booking.pk %}">{{ booking.guest_name|default:_("Guest") }}</a>
+                        <span class="sub">{{ booking.room.number }}{% if booking.guest_phone %} · <a href="tel:{{ booking.guest_phone }}">{{ booking.guest_phone }}</a>{% endif %}</span>
+                        {% if booking.status == 'TENTATIVE' %}<span class="tag grey">{{ booking.get_status_display }}</span>{% endif %}
+                        {% if booking.no_prepayment and key != 'left' %}<span class="tag">{% trans "No prepayment" %}</span>{% endif %}
+                    </td>
+                    <td>{{ booking.check_in|date:"d.m" }}–{{ booking.check_out|date:"d.m.Y" }}</td>
+                    <td class="num hide-mobile">{{ booking.money.total|floatformat:"-2g" }}</td>
+                    <td class="num"><span class="only-desktop">{{ booking.money.paid|floatformat:"-2g" }}</span><span class="only-mobile sub">{% trans "Paid" %}: {{ booking.money.paid|floatformat:"-2g" }} {% trans "of" %} {{ booking.money.total|floatformat:"-2g" }}</span></td>
+                    <td class="num amount due">{{ booking.money.balance|floatformat:"-2g" }} KGS</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+{% empty %}{% endfor %}
+{% if not debts_count %}<section class="panel"><p class="empty">{% trans "Nobody owes anything." %} 🎉</p></section>{% endif %}
+
+{% else %}
+<div class="toolbar">
+    <a class="button" href="?tab=cash&date={{ prev_day|date:'Y-m-d' }}" aria-label="{% trans 'Previous day' %}">←</a>
+    <a class="button{% if day == today %} active{% endif %}" href="?tab=cash">{% trans "Today" %}</a>
+    <a class="button" href="?tab=cash&date={{ next_day|date:'Y-m-d' }}" aria-label="{% trans 'Next day' %}">→</a>
+    <form method="get">
+        <input type="hidden" name="tab" value="cash">
+        <input type="date" name="date" value="{{ day|date:'Y-m-d' }}" aria-label="{% trans 'Date' %}">
+        <button class="button" type="submit">{% trans "Go" %}</button>
+    </form>
+    <strong>{{ day|date:"l, j E Y" }}</strong>
+</div>
+
+<div class="stats">
+    {% for method in by_method %}
+    <div class="card">
+        <p class="card-label">{{ method.label }}</p>
+        <p class="card-value">{{ method.net|floatformat:"-2g" }} KGS</p>
+        <p class="card-note">{% blocktrans count counter=method.count %}{{ counter }} operation{% plural %}{{ counter }} operations{% endblocktrans %}{% if method.refunds %} · {% trans "refunds" %} −{{ method.refunds|floatformat:"-2g" }}{% endif %}</p>
+    </div>
+    {% endfor %}
+    <div class="card">
+        <p class="card-label">{% trans "Total for the day" %}</p>
+        <p class="card-value">{{ cash_total|floatformat:"-2g" }} KGS</p>
+        <p class="card-note">{% trans "Payments minus refunds" %}</p>
+    </div>
+</div>
+
+<div class="grid-2">
+    <section class="panel">
+        <h2>{% trans "By employee" %}</h2>
+        {% if by_user %}
+        <div class="split">
+            {% for user in by_user %}
+            <div class="split-row">
+                <div><b>{{ user.name }}</b>
+                    <span class="sub">{% for label, amount in user.methods %}{{ label }}: {{ amount|floatformat:"-2g" }}{% if not forloop.last %} · {% endif %}{% endfor %}</span>
+                </div>
+                <b>{{ user.net|floatformat:"-2g" }} KGS</b>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}<p class="empty">{% trans "No payments on this day." %}</p>{% endif %}
+    </section>
+    <section class="panel">
+        <h2>{% trans "Cash to hand over" %}</h2>
+        {% with method=cash_box %}
+        <div class="split">
+            <div class="split-row"><span>{% trans "Cash received" %}</span><b>{{ method.income|floatformat:"-2g" }} KGS</b></div>
+            <div class="split-row"><span>{% trans "Cash refunded" %}</span><b class="refund">−{{ method.refunds|floatformat:"-2g" }} KGS</b></div>
+            <div class="split-row"><span><b>{% trans "Should be in the cash box" %}</b></span><b>{{ method.net|floatformat:"-2g" }} KGS</b></div>
+        </div>
+        {% endwith %}
+    </section>
+</div>
+
+<section class="panel">
+    <h2>{% trans "Operations" %}</h2>
+    {% if payments %}
+    <div class="table-scroll">
+        <table class="stack">
+            <thead>
+                <tr>
+                    <th>{% trans "Time" %}</th>
+                    <th>{% trans "Guest" %}</th>
+                    <th>{% trans "Method" %}</th>
+                    <th>{% trans "Employee" %}</th>
+                    <th class="num">{% trans "Amount" %}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for payment in payments %}
+                <tr>
+                    <td>{{ payment.created_at|time:"H:i" }}</td>
+                    <td>
+                        <a href="{% url 'booking_detail' payment.booking_id %}">{{ payment.booking.guest_name|default:_("Guest") }}</a>
+                        <span class="sub">{{ payment.booking.room.number }}{% if payment.is_prepayment %} · {% trans "prepayment" %}{% endif %}{% if payment.comment %} · {{ payment.comment }}{% endif %}</span>
+                    </td>
+                    <td>{{ payment.get_method_display }}{% if payment.transaction_type == 'REFUND' %} · <span class="refund">{{ payment.get_transaction_type_display }}</span>{% endif %}</td>
+                    <td>{{ payment.created_by.get_username|default:"—" }}</td>
+                    <td class="num amount{% if payment.signed_amount < 0 %} refund{% endif %}"><b>{{ payment.signed_amount|floatformat:"-2g" }} KGS</b></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}<p class="empty">{% trans "No payments on this day." %}</p>{% endif %}
+</section>
+{% endif %}
+{% endblock %}

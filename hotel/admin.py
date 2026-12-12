@@ -121,6 +121,9 @@ class BookingAdminForm(forms.ModelForm):
         model = Booking
         fields = "__all__"
 
+    def clean_transfer_direction(self):
+        return self.cleaned_data.get("transfer_direction") or "ARRIVAL"
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         current_source = self.instance.booking_source if self.instance.pk else None
@@ -128,6 +131,8 @@ class BookingAdminForm(forms.ModelForm):
         for name in ("lunch_amount", "dinner_amount", "transfer_amount"):
             if name in self.fields:
                 self.fields[name].required = False
+        if "transfer_direction" in self.fields:
+            self.fields["transfer_direction"].required = False
 
         self.fields["room"].widget.attrs["data-bed-options-url"] = reverse(
             "admin:hotel_booking_bed_options"

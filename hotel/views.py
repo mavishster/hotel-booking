@@ -7,8 +7,9 @@ from django.contrib.auth.decorators import login_required, permission_required
 from django.contrib.auth.views import LoginView, LogoutView
 from django.db.models import Count, Q, Sum
 from django.views.decorators.http import require_POST
-from django.urls import reverse_lazy
+from django.urls import reverse, reverse_lazy
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 
 from .audit import log_action, payment_text
@@ -29,6 +30,16 @@ from .services import (
     plans_for_room,
     save_booking_safely,
 )
+
+def _safe_next(request):
+    """Адрес возврата из ?next=, только внутри нашего сайта."""
+    target = request.GET.get("next") or ""
+    if target and url_has_allowed_host_and_scheme(
+        target, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        return target
+    return ""
+
 
 def _other_payments_total(booking):
     """Оплаты по брони, кроме предоплаты из формы (возвраты вычитаются)."""
@@ -449,7 +460,7 @@ def booking_create(request):
                         f"Бронирование для {booking.guest_name or 'гостя'} создано. "
                         f"Стоимость: {booking.total_price} KGS.",
                     )
-                    return redirect("booking_list")
+                    return redirect(_safe_next(request) or "booking_list")
        
 
     else:
@@ -462,7 +473,7 @@ def booking_create(request):
     return render(
         request,
         "hotel/booking_form.html",
-        {"form": form, "price_labels": _price_labels(request)},
+        {"form": form, "price_labels": _price_labels(request), "next_url": _safe_next(request)},
     )
 
 
@@ -510,7 +521,7 @@ def booking_change_status(request, booking_id):
             messages.success(request, _("Booking status updated."))
     else:
         return redirect("booking_detail", booking_id=booking.pk)
-    return redirect("booking_detail", booking_id=booking.pk)
+    return redirect(_safe_next(request) or reverse("booking_detail", args=[booking.pk]))
 
 
 @login_required

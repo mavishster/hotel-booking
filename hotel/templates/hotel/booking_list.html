@@ -497,12 +497,7 @@
     <aside class="sidebar">
         <div class="brand">{% trans "Hotel Management" %}</div>
         <div class="nav-label">{% trans "Workspace" %}</div>
-        <nav>
-            <a class="nav-link" href="{% url 'dashboard' %}">{% trans "Dashboard" %}</a>
-            <a class="nav-link active" href="{% url 'booking_list' %}">{% trans "Bookings" %}</a>
-            <a class="nav-link" href="{% url 'reports' %}">{% trans "Reports" %}</a>
-            {% if user.is_staff %}<a class="nav-link" href="{% url 'admin:index' %}">{% trans "Administration" %}</a>{% endif %}
-        </nav>
+            {% include "hotel/nav.html" %}
     </aside>
 
     <div class="content">

@@ -104,8 +104,12 @@ class BookingForm(forms.ModelForm):
             "dinner_count",
             "lunch_amount",
             "dinner_amount",
+            "arrival_time",
+            "departure_time",
             "has_transfer",
             "transfer_amount",
+            "transfer_direction",
+            "transfer_note",
             "rate_plan",
             "dietary_requirements",
             "allergies",
@@ -114,6 +118,9 @@ class BookingForm(forms.ModelForm):
         widgets = {
             "check_in": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
             "check_out": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+            "arrival_time": forms.TimeInput(format="%H:%M", attrs={"type": "time"}),
+            "departure_time": forms.TimeInput(format="%H:%M", attrs={"type": "time"}),
+            "transfer_note": forms.TextInput(attrs={"placeholder": _("e.g. Bishkek airport, flight at 14:30")}),
             "children_ages": forms.HiddenInput(),
             "special_requests": forms.Textarea(attrs={"rows": 2}),
             "allergies": forms.Textarea(attrs={"rows": 2}),
@@ -129,6 +136,7 @@ class BookingForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         for name in ("lunch_amount", "dinner_amount", "transfer_amount"):
             self.fields[name].required = False
+        self.fields["transfer_direction"].required = False
 
         # Тарифы: активные (и текущий тариф брони, даже если его уже выключили).
         plan_filter = models.Q(is_active=True)
@@ -340,6 +348,9 @@ class BookingForm(forms.ModelForm):
             self.instance.rate_plan = chosen
         elif len(applicable) > 1:
             self.add_error("rate_plan", _("Select a rate."))
+
+    def clean_transfer_direction(self):
+        return self.cleaned_data.get("transfer_direction") or "ARRIVAL"
 
     def clean_breakfast_count(self):
         return self.cleaned_data.get("breakfast_count") or 0

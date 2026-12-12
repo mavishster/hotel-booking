@@ -1,0 +1,299 @@
+{% extends "hotel/base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Day sheet" %}{% endblock %}
+{% block topbar_title %}{% trans "Day sheet" %}{% endblock %}
+{% block topbar_subtitle %}{% trans "Arrivals, departures, transfers and kitchen" %}{% endblock %}
+
+{% block extra_css %}
+        .day-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        .day-toolbar form { display: flex; gap: 8px; }
+        .day-toolbar input[type=date] {
+            min-height: 40px; padding: 8px 10px; border: 1px solid var(--border);
+            border-radius: 8px; font: inherit; background: #fff; color: var(--text);
+        }
+        .button.active { border-color: var(--primary); color: var(--primary); font-weight: 600; }
+        .day-title { margin: 0 0 18px; font-size: 18px; font-weight: 600; }
+        .day-title small { color: var(--muted); font-weight: 400; }
+        .stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
+        .card, .panel {
+            min-width: 0; border: 1px solid var(--border); border-radius: 14px;
+            background: var(--surface); box-shadow: 0 3px 12px #18223005;
+        }
+        .card { padding: 16px 18px; color: inherit; text-decoration: none; }
+        .card-label { margin: 0 0 8px; color: var(--muted); font-size: 13px; }
+        .card-value { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -.5px; }
+        .card-note { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
+        .meals-value { display: flex; gap: 14px; font-size: 20px; font-weight: 700; }
+        .meals-value span small { display: block; font-size: 11px; font-weight: 500; color: var(--muted); }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 18px; }
+        .panel { padding: 20px; margin-bottom: 18px; }
+        .grid-2 .panel { margin-bottom: 0; }
+        .panel h2 { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+        .count { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 12px; background: #eef2ff; color: var(--primary); font-size: 13px; }
+        .empty { margin: 0; color: var(--muted); font-size: 14px; }
+        .list { display: grid; }
+        .entry {
+            display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; gap: 4px 14px; align-items: start;
+            padding: 12px 0; border-top: 1px solid var(--border);
+        }
+        .entry:first-child { border-top: 0; padding-top: 0; }
+        .time { font-weight: 700; font-size: 15px; }
+        .time.none { color: #98a2b3; font-weight: 500; }
+        .who a { color: var(--text); font-weight: 600; text-decoration: none; }
+        .who a:hover { color: var(--primary); }
+        .details { margin-top: 3px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+        .details a { color: inherit; }
+        .tag { display: inline-block; margin: 4px 4px 0 0; padding: 2px 8px; border-radius: 10px; background: #f2f4f7; color: #344054; font-size: 12px; }
+        .tag.transfer { background: #f4f3ff; color: #5925dc; }
+        .tag.tentative { background: #fff4e5; color: #93370d; }
+        .tag.diet { background: #fef3f2; color: #b42318; }
+        .side { display: grid; justify-items: end; gap: 6px; text-align: right; font-size: 13px; }
+        .due { color: #b42318; font-weight: 700; white-space: nowrap; }
+        .paid { color: #067647; white-space: nowrap; }
+        .side form { margin: 0; }
+        .side button {
+            padding: 7px 11px; border: 1px solid var(--border); border-radius: 8px;
+            background: #fff; font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap;
+        }
+        .side button.go { border-color: var(--green); background: var(--green); color: #fff; font-weight: 600; }
+        .kitchen-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        .kitchen-table th, .kitchen-table td { padding: 9px 8px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+        .kitchen-table th { color: var(--muted); font-size: 12px; font-weight: 600; }
+        .kitchen-table .num { text-align: center; width: 70px; font-weight: 700; }
+        .kitchen-table tfoot td { border-bottom: 0; font-weight: 700; }
+        .note { margin: 12px 0 0; color: var(--muted); font-size: 12px; }
+        .table-scroll { overflow-x: auto; }
+        @media (max-width: 1100px) {
+            .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+            .grid-2 { grid-template-columns: 1fr; }
+            .grid-2 .panel { margin-bottom: 0; }
+        }
+        @media (max-width: 700px) {
+            .stats { grid-template-columns: 1fr 1fr; gap: 10px; }
+            .stats .card:last-child { grid-column: 1 / -1; }
+            .card { padding: 14px; }
+            .card-value { font-size: 22px; }
+            .panel { padding: 16px; }
+            .entry { grid-template-columns: 48px minmax(0, 1fr); }
+            .side { grid-column: 2; justify-items: start; text-align: left; grid-auto-flow: column; align-items: center; gap: 10px; }
+            .kitchen-table { font-size: 13px; }
+            .kitchen-table .num { width: 38px; }
+        }
+        @media print {
+            .sidebar, .topbar, .day-toolbar, .side form, .no-print { display: none !important; }
+            .content { margin: 0; }
+            main { padding: 0; max-width: none; }
+            body { background: #fff; }
+            .panel, .card { box-shadow: none; break-inside: avoid; }
+            .page-heading { margin-bottom: 8px; }
+        }
+{% endblock %}
+
+{% block content %}
+<div class="page-heading">
+    <div>
+        <h1>{% trans "Day sheet" %}</h1>
+        <p class="subtitle">{% trans "Everything that happens on the selected day." %}</p>
+    </div>
+    <div class="day-toolbar">
+        <a class="button" href="?date={{ prev_day|date:'Y-m-d' }}" aria-label="{% trans 'Previous day' %}">←</a>
+        <a class="button{% if day == today %} active{% endif %}" href="?date={{ today|date:'Y-m-d' }}">{% trans "Today" %}</a>
+        <a class="button{% if day == tomorrow %} active{% endif %}" href="?date={{ tomorrow|date:'Y-m-d' }}">{% trans "Tomorrow" %}</a>
+        <a class="button" href="?date={{ next_day|date:'Y-m-d' }}" aria-label="{% trans 'Next day' %}">→</a>
+        <form method="get">
+            <input type="date" name="date" value="{{ day|date:'Y-m-d' }}" aria-label="{% trans 'Date' %}">
+            <button class="button" type="submit">{% trans "Go" %}</button>
+        </form>
+        <button class="button" type="button" onclick="window.print()">{% trans "Print" %}</button>
+    </div>
+</div>
+
+<p class="day-title">{{ day|date:"l, j E Y" }}{% if day == today %} <small>· {% trans "today" %}</small>{% elif day == tomorrow %} <small>· {% trans "tomorrow" %}</small>{% endif %}</p>
+
+<div class="stats">
+    <a class="card" href="#arrivals">
+        <p class="card-label">{% trans "Arrivals" %}</p>
+        <p class="card-value">{{ arrivals|length }}</p>
+    </a>
+    <a class="card" href="#departures">
+        <p class="card-label">{% trans "Departures" %}</p>
+        <p class="card-value">{{ departures|length }}</p>
+    </a>
+    <div class="card">
+        <p class="card-label">{% trans "Guests staying tonight" %}</p>
+        <p class="card-value">{{ in_house_guests }}</p>
+    </div>
+    <a class="card" href="#transfers">
+        <p class="card-label">{% trans "Transfers" %}</p>
+        <p class="card-value">{{ transfers|length }}</p>
+    </a>
+    <a class="card" href="#kitchen">
+        <p class="card-label">{% trans "Meals" %}</p>
+        <div class="meals-value">
+            <span>{{ kitchen_totals.breakfast }}<small>{% trans "breakf." %}</small></span>
+            <span>{{ kitchen_totals.lunch }}<small>{% trans "lunch" %}</small></span>
+            <span>{{ kitchen_totals.dinner }}<small>{% trans "dinner" %}</small></span>
+        </div>
+    </a>
+</div>
+
+<div class="grid-2">
+    <section class="panel" id="arrivals">
+        <h2>{% trans "Arrivals" %} <span class="count">{{ arrivals|length }}</span></h2>
+        {% if arrivals %}
+        <div class="list">
+            {% for booking in arrivals %}
+            <div class="entry">
+                <div class="time{% if not booking.arrival_time %} none{% endif %}">{{ booking.arrival_time|time:"H:i"|default:"—" }}</div>
+                <div class="who">
+                    <a href="{% url 'booking_detail' booking.pk %}">{{ booking.room.number }} · {{ booking.guest_name|default:_("Guest") }}</a>
+                    <div class="details">
+                        {% include "hotel/includes/guests_line.html" %} · {% blocktrans count counter=booking.nights %}{{ counter }} night{% plural %}{{ counter }} nights{% endblocktrans %}, {{ booking.check_in|date:"d.m" }}–{{ booking.check_out|date:"d.m" }}
+                        {% if booking.guest_phone %} · <a href="tel:{{ booking.guest_phone }}">{{ booking.guest_phone }}</a>{% endif %}
+                    </div>
+                    {% if booking.status == 'TENTATIVE' %}<span class="tag tentative">{{ booking.get_status_display }}</span>{% endif %}
+                    {% if booking.transfer_on_arrival %}<span class="tag transfer">🚐 {% trans "Transfer" %}{% if booking.transfer_note %}: {{ booking.transfer_note }}{% endif %}</span>{% endif %}
+                    {% if booking.special_requests %}<div class="details">{{ booking.special_requests }}</div>{% endif %}
+                </div>
+                <div class="side">
+                    {% if booking.total_price is not None %}
+                        {% if booking.money.balance > 0 %}<span class="due">{% trans "Due" %} {{ booking.money.balance|floatformat:"-2g" }} KGS</span>{% else %}<span class="paid">{% trans "Paid" %}</span>{% endif %}
+                    {% endif %}
+                    {% if booking.status == 'CONFIRMED' %}
+                    <form method="post" action="{% url 'booking_change_status' booking.pk %}?next={{ back_url|urlencode }}">
+                        {% csrf_token %}<input type="hidden" name="status" value="CHECKED_IN">
+                        <button class="go" type="submit">{% trans "Check in" %}</button>
+                    </form>
+                    {% elif booking.status == 'CHECKED_IN' %}<span class="paid">✓ {% trans "Checked in" %}</span>{% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}<p class="empty">{% trans "No arrivals." %}</p>{% endif %}
+    </section>
+
+    <section class="panel" id="departures">
+        <h2>{% trans "Departures" %} <span class="count">{{ departures|length }}</span></h2>
+        {% if departures %}
+        <div class="list">
+            {% for booking in departures %}
+            <div class="entry">
+                <div class="time{% if not booking.departure_time %} none{% endif %}">{{ booking.departure_time|time:"H:i"|default:"—" }}</div>
+                <div class="who">
+                    <a href="{% url 'booking_detail' booking.pk %}">{{ booking.room.number }} · {{ booking.guest_name|default:_("Guest") }}</a>
+                    <div class="details">
+                        {% include "hotel/includes/guests_line.html" %} · {{ booking.check_in|date:"d.m" }}–{{ booking.check_out|date:"d.m" }}
+                        {% if booking.guest_phone %} · <a href="tel:{{ booking.guest_phone }}">{{ booking.guest_phone }}</a>{% endif %}
+                    </div>
+                    {% if booking.transfer_on_departure %}<span class="tag transfer">🚐 {% trans "Transfer" %}{% if booking.transfer_note %}: {{ booking.transfer_note }}{% endif %}</span>{% endif %}
+                </div>
+                <div class="side">
+                    {% if booking.total_price is not None %}
+                        {% if booking.money.balance > 0 %}<span class="due">{% trans "Collect" %} {{ booking.money.balance|floatformat:"-2g" }} KGS</span>{% else %}<span class="paid">{% trans "Paid" %}</span>{% endif %}
+                    {% endif %}
+                    {% if booking.status == 'CHECKED_IN' %}
+                    <form method="post" action="{% url 'booking_change_status' booking.pk %}?next={{ back_url|urlencode }}">
+                        {% csrf_token %}<input type="hidden" name="status" value="CHECKED_OUT">
+                        <button type="submit">{% trans "Check out" %}</button>
+                    </form>
+                    {% elif booking.status == 'CHECKED_OUT' %}<span class="paid">✓ {% trans "Checked out" %}</span>{% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}<p class="empty">{% trans "No departures." %}</p>{% endif %}
+    </section>
+</div>
+
+<section class="panel" id="transfers">
+    <h2>{% trans "Transfers" %} <span class="count">{{ transfers|length }}</span></h2>
+    {% if transfers %}
+    <div class="list">
+        {% for item in transfers %}
+        {% with booking=item.booking %}
+        <div class="entry">
+            <div class="time{% if not item.time %} none{% endif %}">{{ item.time|time:"H:i"|default:"—" }}</div>
+            <div class="who">
+                <a href="{% url 'booking_detail' booking.pk %}">{% if item.kind == 'arrival' %}{% trans "Pick up" %}{% else %}{% trans "Drop off" %}{% endif %}: {{ booking.guest_name|default:_("Guest") }}</a>
+                <div class="details">
+                    {{ booking.room.number }} · {% include "hotel/includes/guests_line.html" %}
+                    {% if booking.guest_phone %} · <a href="tel:{{ booking.guest_phone }}">{{ booking.guest_phone }}</a>{% endif %}
+                    {% if booking.transfer_note %}<br>{{ booking.transfer_note }}{% endif %}
+                </div>
+            </div>
+            <div class="side">{% if booking.transfer_amount %}{{ booking.transfer_amount|floatformat:"-2g" }} KGS{% endif %}</div>
+        </div>
+        {% endwith %}
+        {% endfor %}
+    </div>
+    {% else %}<p class="empty">{% trans "No transfers." %}</p>{% endif %}
+</section>
+
+<section class="panel" id="kitchen">
+    <h2>{% trans "Kitchen" %}</h2>
+    {% if kitchen %}
+    <div class="table-scroll">
+        <table class="kitchen-table">
+            <thead>
+                <tr>
+                    <th>{% trans "Room / guest" %}</th>
+                    <th class="num">{% trans "Breakf." %}</th>
+                    <th class="num">{% trans "Lunch" %}</th>
+                    <th class="num">{% trans "Dinner" %}</th>
+                    <th>{% trans "Dietary requirements" %}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for booking in kitchen %}
+                <tr>
+                    <td><strong>{{ booking.room.number }}</strong> · {{ booking.guest_name|default:_("Guest") }}<div class="details">{% include "hotel/includes/guests_line.html" %}{% if booking.check_in == day %} · {% trans "arrives" %}{% elif booking.check_out == day %} · {% trans "leaves" %}{% endif %}</div></td>
+                    <td class="num">{{ booking.meals_today.breakfast|default:"—" }}</td>
+                    <td class="num">{{ booking.meals_today.lunch|default:"—" }}</td>
+                    <td class="num">{{ booking.meals_today.dinner|default:"—" }}</td>
+                    <td>
+                        {% for item in booking.dietary_requirements %}<span class="tag diet">{{ item }}</span>{% endfor %}
+                        {% if booking.allergies %}<div class="details"><b>{% trans "Allergies" %}:</b> {{ booking.allergies }}</div>{% endif %}
+                        {% if booking.meal_notes %}<div class="details">{{ booking.meal_notes }}</div>{% endif %}
+                        {% if not booking.dietary_requirements and not booking.allergies and not booking.meal_notes %}<span class="details">—</span>{% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+            <tfoot>
+                <tr>
+                    <td>{% trans "Total" %}</td>
+                    <td class="num">{{ kitchen_totals.breakfast }}</td>
+                    <td class="num">{{ kitchen_totals.lunch }}</td>
+                    <td class="num">{{ kitchen_totals.dinner }}</td>
+                    <td>{% if special_diets %}{% blocktrans count counter=special_diets|length %}{{ counter }} booking with special diet{% plural %}{{ counter }} bookings with special diet{% endblocktrans %}{% endif %}</td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+    {% else %}<p class="empty">{% trans "No meals on this day." %}</p>{% endif %}
+    <p class="note">{% trans "Meals from the booking are split evenly across the stay: breakfasts and lunches on the day after each night, dinners on the evening of each night." %}</p>
+</section>
+
+<section class="panel" id="staying">
+    <h2>{% trans "Staying" %} <span class="count">{{ staying|length }}</span></h2>
+    {% if staying %}
+    <div class="list">
+        {% for booking in staying %}
+        <div class="entry">
+            <div class="time none">{% trans "until" %}<br>{{ booking.check_out|date:"d.m" }}</div>
+            <div class="who">
+                <a href="{% url 'booking_detail' booking.pk %}">{{ booking.room.number }} · {{ booking.guest_name|default:_("Guest") }}</a>
+                <div class="details">{% include "hotel/includes/guests_line.html" %}{% if booking.guest_phone %} · <a href="tel:{{ booking.guest_phone }}">{{ booking.guest_phone }}</a>{% endif %}</div>
+            </div>
+            <div class="side">
+                {% if booking.total_price is not None %}
+                    {% if booking.money.balance > 0 %}<span class="due">{% trans "Due" %} {{ booking.money.balance|floatformat:"-2g" }} KGS</span>{% else %}<span class="paid">{% trans "Paid" %}</span>{% endif %}
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}<p class="empty">{% trans "Nobody else is staying." %}</p>{% endif %}
+</section>
+{% endblock %}

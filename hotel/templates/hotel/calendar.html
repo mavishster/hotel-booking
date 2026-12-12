@@ -1,0 +1,288 @@
+{% extends "hotel/base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Calendar" %}{% endblock %}
+{% block topbar_title %}{% trans "Calendar" %}{% endblock %}
+{% block topbar_subtitle %}{% trans "Room occupancy by day" %}{% endblock %}
+
+{% block extra_css %}
+        .cal-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        .cal-toolbar form { display: flex; gap: 8px; }
+        .cal-toolbar input[type=date] {
+            min-height: 40px; padding: 8px 10px; border: 1px solid var(--border);
+            border-radius: 8px; font: inherit; background: #fff; color: var(--text);
+        }
+        .segmented { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+        .segmented a { padding: 9px 12px; color: var(--text); text-decoration: none; background: #fff; }
+        .segmented a + a { border-left: 1px solid var(--border); }
+        .segmented a.active { background: var(--primary); color: #fff; font-weight: 600; }
+        .period-label { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
+
+        .cal-scroll {
+            overflow-x: auto; border: 1px solid var(--border); border-radius: 14px;
+            background: var(--surface); box-shadow: 0 3px 12px #18223005;
+        }
+        .cal { --name: 150px; --cell: 46px; min-width: calc(var(--name) + var(--days) * var(--cell)); }
+        .cal-row, .cal-head { display: grid; grid-template-columns: var(--name) 1fr; }
+        .days { display: grid; grid-template-columns: repeat(var(--days), minmax(var(--cell), 1fr)); }
+        .sticky {
+            position: sticky; left: 0; z-index: 3; background: var(--surface);
+            border-right: 1px solid var(--border);
+        }
+        .cal-head { position: sticky; top: 0; z-index: 4; border-bottom: 1px solid var(--border); background: var(--surface); }
+        .corner { padding: 12px 14px; color: var(--muted); font-size: 12px; display: flex; align-items: end; }
+        .day-head { padding: 6px 2px 8px; text-align: center; font-size: 12px; color: var(--muted); border-left: 1px solid #f0f2f6; }
+        .day-head b { display: block; color: var(--text); font-size: 15px; }
+        .day-head .month { display: block; height: 14px; font-size: 10px; text-transform: uppercase; color: var(--primary); font-weight: 700; }
+        .day-head.weekend { background: #fafbfd; }
+        .day-head.weekend b { color: #b42318; }
+        .day-head.today { background: #eef2ff; }
+        .day-head.today b { color: var(--primary); }
+
+        .type-row { border-bottom: 1px solid var(--border); background: #f8f9fc; }
+        .type-row .sticky { background: #f8f9fc; border-right: 0; }
+        .type-name { padding: 8px 14px; font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; white-space: nowrap; }
+
+        .cal-row { border-bottom: 1px solid var(--border); }
+        .cal-row:last-child { border-bottom: 0; }
+        .room-cell { padding: 10px 14px; display: flex; flex-direction: column; justify-content: center; }
+        .room-cell strong { font-size: 14px; }
+        .room-cell small { color: var(--muted); font-size: 11px; }
+        .track-area { position: relative; }
+        .track-area .bg { position: absolute; inset: 0; }
+        .cell { border-left: 1px solid #f0f2f6; display: block; }
+        .cell.weekend { background: #fafbfd; }
+        .cell.today { background: #eef2ff; }
+        a.cell:hover { background: #e7f6ee; }
+        a.cell:hover::after { content: "+"; display: grid; place-items: center; height: 100%; color: var(--green); font-weight: 700; font-size: 18px; }
+        .cell.selected, a.cell.selected:hover { background: #c9ecd9; }
+        .bars {
+            position: relative; pointer-events: none;
+            grid-auto-flow: dense; grid-auto-rows: 34px; row-gap: 4px;
+            padding: 6px 0; min-height: 48px;
+        }
+        .bar {
+            pointer-events: auto; position: relative; z-index: 1;
+            display: flex; align-items: center; gap: 6px; min-width: 0;
+            margin: 0 3px; padding: 0 9px; border-radius: 7px;
+            color: #fff; font-size: 12px; text-decoration: none; white-space: nowrap; overflow: hidden;
+            background: var(--primary); box-shadow: 0 1px 2px #18223022;
+        }
+        .bar:hover { filter: brightness(1.08); }
+        .bar .name { overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+        .bar .meta { display: inline-flex; align-items: center; gap: 3px; opacity: .85; flex-shrink: 0; }
+        .bar.short { padding: 0 6px; gap: 4px; }
+        .bar.short .meta { display: none; }
+        .bar.cut-start { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: 0; }
+        .bar.cut-end { border-top-right-radius: 0; border-bottom-right-radius: 0; margin-right: 0; }
+        .bar.status-TENTATIVE { background: #fff4e5; color: #93370d; border: 1px dashed #f79009; box-shadow: none; }
+        .bar.status-CONFIRMED { background: #4263eb; }
+        .bar.status-CHECKED_IN { background: #0e9f6e; }
+        .bar.status-CHECKED_OUT { background: #98a2b3; }
+        .debt { width: 8px; height: 8px; flex-shrink: 0; border-radius: 50%; background: #f04438; box-shadow: 0 0 0 2px #fff; }
+
+        .legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 14px; color: var(--muted); font-size: 12px; }
+        .legend span { display: inline-flex; align-items: center; gap: 6px; }
+        .swatch { width: 18px; height: 10px; border-radius: 3px; display: inline-block; }
+        .hint {
+            position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 20;
+            display: none; align-items: center; gap: 12px; max-width: calc(100vw - 24px);
+            padding: 12px 14px; border-radius: 12px; background: #172033; color: #fff; font-size: 14px;
+            box-shadow: 0 8px 24px #18223044;
+        }
+        .hint.visible { display: flex; }
+        .hint button { flex-shrink: 0; padding: 8px 12px; border: 0; border-radius: 8px; font: inherit; cursor: pointer; }
+        .hint .go { background: var(--green); color: #fff; font-weight: 600; }
+        .hint .reset { background: #34456b; color: #fff; }
+        @media (max-width: 700px) {
+            .cal { --name: 104px; --cell: 42px; }
+            .room-cell { padding: 8px 10px; }
+            .type-name { padding: 8px 10px; }
+            .hint { flex-wrap: wrap; bottom: 12px; }
+        }
+{% endblock %}
+
+{% block content %}
+<div class="page-heading">
+    <div>
+        <h1>{% trans "Calendar" %}</h1>
+        <p class="subtitle">{% trans "Click a free cell to create a booking: first the check-in night, then the last night." %}</p>
+    </div>
+    <div class="cal-toolbar">
+        <a class="button" href="?start={{ prev_start|date:'Y-m-d' }}&days={{ days_count }}" aria-label="{% trans 'Earlier' %}">←</a>
+        <a class="button" href="?days={{ days_count }}">{% trans "Today" %}</a>
+        <a class="button" href="?start={{ next_start|date:'Y-m-d' }}&days={{ days_count }}" aria-label="{% trans 'Later' %}">→</a>
+        <div class="segmented">
+            {% for period in periods %}<a href="?start={{ start|date:'Y-m-d' }}&days={{ period }}"{% if period == days_count %} class="active"{% endif %}>{{ period }} {% trans "d." %}</a>{% endfor %}
+        </div>
+        <form method="get">
+            <input type="date" name="start" value="{{ start|date:'Y-m-d' }}" aria-label="{% trans 'From' %}">
+            <input type="hidden" name="days" value="{{ days_count }}">
+            <button class="button" type="submit">{% trans "Go" %}</button>
+        </form>
+    </div>
+</div>
+
+<p class="period-label">{{ start|date:"j E Y" }} — {{ end_inclusive|date:"j E Y" }}</p>
+
+<div class="cal-scroll">
+    <div class="cal" style="--days: {{ days_count }}">
+        <div class="cal-head">
+            <div class="corner sticky">{% trans "Room" %}</div>
+            <div class="days">
+                {% for item in header %}
+                <div class="day-head{% if item.weekend %} weekend{% endif %}{% if item.today %} today{% endif %}">
+                    <span class="month">{% if item.month_start %}{{ item.day|date:"M" }}{% endif %}</span>
+                    <b>{{ item.day.day }}</b>{{ item.weekday }}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        {% for group in groups %}
+        <div class="type-row"><div class="sticky type-name">{{ group.room_type.name }}</div></div>
+        {% for row in group.rows %}
+        <div class="cal-row" data-room="{{ row.room.pk }}" data-room-name="{{ row.room.number }}">
+            <div class="room-cell sticky">
+                <strong>{{ row.room.number }}</strong>
+                <small>{% blocktrans count counter=row.free_nights %}{{ counter }} free night{% plural %}{{ counter }} free nights{% endblocktrans %}</small>
+            </div>
+            <div class="track-area">
+                <div class="days bg">
+                    {% for cell in row.cells %}
+                    {% if cell.busy %}
+                    <div class="cell busy{% if cell.weekend %} weekend{% endif %}{% if cell.day == today %} today{% endif %}"></div>
+                    {% else %}
+                    <a class="cell free{% if cell.weekend %} weekend{% endif %}{% if cell.day == today %} today{% endif %}"
+                       data-day="{{ cell.day|date:'Y-m-d' }}"
+                       href="{{ create_url }}?room={{ row.room.pk }}&check_in={{ cell.day|date:'Y-m-d' }}&check_out={{ cell.next|date:'Y-m-d' }}&next={{ back_url|urlencode }}"
+                       title="{% trans 'New booking' %}: {{ row.room.number }}, {{ cell.day|date:'d.m' }}"></a>
+                    {% endif %}
+                    {% endfor %}
+                </div>
+                <div class="days bars">
+                    {% for bar in row.bars %}
+                    {% with booking=bar.booking %}
+                    <a class="bar status-{{ booking.status }}{% if bar.starts_before %} cut-start{% endif %}{% if bar.ends_after %} cut-end{% endif %}{% if bar.short %} short{% endif %}"
+                       style="grid-column: {{ bar.col_start }} / {{ bar.col_end }}"
+                       href="{% url 'booking_detail' booking.pk %}"
+                       title="{{ booking.guest_name|default:_('Guest') }} · {{ booking.check_in|date:'d.m' }}–{{ booking.check_out|date:'d.m' }} · {{ bar.nights }} {% trans 'nights' %} · {{ booking.guest_count }} {% trans 'guests' %}{% if bar.beds %} · {% trans 'beds' %} {{ bar.beds }}{% endif %} · {{ booking.get_status_display }}{% if booking.total_price is not None %} · {% trans 'Balance' %}: {{ bar.balance|floatformat:'-2g' }} KGS{% endif %}">
+                        {% if bar.balance > 0 and booking.total_price is not None %}<span class="debt" aria-label="{% trans 'Unpaid balance' %}"></span>{% endif %}
+                        <span class="name">{{ booking.guest_name|default:_("Guest") }}</span>
+                        <span class="meta"><svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><circle cx="8" cy="5" r="3" fill="currentColor"/><path d="M2 15c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5z" fill="currentColor"/></svg>{{ booking.guest_count }}</span>
+                    </a>
+                    {% endwith %}
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+        {% empty %}
+        <p class="period-label" style="padding: 20px">{% trans "No active rooms." %}</p>
+        {% endfor %}
+    </div>
+</div>
+
+<div class="legend">
+    <span><i class="swatch" style="background:#fff4e5;border:1px dashed #f79009"></i>{% trans "Tentative" %}</span>
+    <span><i class="swatch" style="background:#4263eb"></i>{% trans "Confirmed" %}</span>
+    <span><i class="swatch" style="background:#0e9f6e"></i>{% trans "Checked in" %}</span>
+    <span><i class="swatch" style="background:#98a2b3"></i>{% trans "Checked out" %}</span>
+    <span><i class="debt"></i>{% trans "Unpaid balance" %}</span>
+</div>
+
+<div class="hint" id="hint" role="status">
+    <span id="hint-text"></span>
+    <button type="button" class="go" id="hint-go">{% trans "Create booking" %}</button>
+    <button type="button" class="reset" id="hint-reset">✕</button>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{{ create_url|json_script:"create-url" }}
+{{ back_url|json_script:"back-url" }}
+<script>
+(function () {
+    const createUrl = JSON.parse(document.getElementById("create-url").textContent);
+    const backUrl = JSON.parse(document.getElementById("back-url").textContent);
+    const hint = document.getElementById("hint");
+    const hintText = document.getElementById("hint-text");
+    const lastNightText = "{{ _('now tap the last night, or create for 1 night')|escapejs }}";
+    const nightsWord = ["{{ _('night')|escapejs }}", "{{ _('nights (2-4)')|escapejs }}", "{{ _('nights')|escapejs }}"];
+    let sel = null; // {row, startCell, endCell}
+
+    function plural(n) {
+        const m10 = n % 10, m100 = n % 100;
+        if (m10 === 1 && m100 !== 11) return nightsWord[0];
+        if (m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20)) return nightsWord[1];
+        return nightsWord[2];
+    }
+    function fmt(iso) { const [y, m, d] = iso.split("-"); return d + "." + m; }
+    function addDay(iso) {
+        const [y, m, d] = iso.split("-").map(Number);
+        const dt = new Date(Date.UTC(y, m - 1, d + 1));
+        return dt.toISOString().slice(0, 10);
+    }
+    function cellsOf(row) { return Array.from(row.querySelectorAll(".bg .cell")); }
+    function clear() {
+        document.querySelectorAll(".cell.selected").forEach(c => c.classList.remove("selected"));
+        sel = null;
+        hint.classList.remove("visible");
+    }
+    function paint() {
+        document.querySelectorAll(".cell.selected").forEach(c => c.classList.remove("selected"));
+        const cells = cellsOf(sel.row);
+        const a = cells.indexOf(sel.startCell), b = cells.indexOf(sel.endCell || sel.startCell);
+        for (let i = a; i <= b; i++) cells[i].classList.add("selected");
+        const nights = b - a + 1;
+        const lastIso = (sel.endCell || sel.startCell).dataset.day;
+        let text = sel.row.dataset.roomName + ": " + fmt(sel.startCell.dataset.day) + " – " + fmt(addDay(lastIso)) +
+            " · " + nights + " " + plural(nights);
+        if (!sel.endCell) text += " — " + lastNightText;
+        hintText.textContent = text;
+        hint.classList.add("visible");
+    }
+    function go() {
+        if (!sel) return;
+        const last = (sel.endCell || sel.startCell).dataset.day;
+        const params = new URLSearchParams({
+            room: sel.row.dataset.room,
+            check_in: sel.startCell.dataset.day,
+            check_out: addDay(last),
+            next: backUrl,
+        });
+        window.location.href = createUrl + "?" + params.toString();
+    }
+
+    document.querySelectorAll(".cal-row").forEach(row => {
+        row.addEventListener("click", event => {
+            const cell = event.target.closest("a.cell.free");
+            if (!cell) return;
+            event.preventDefault();
+            if (!sel || sel.row !== row || sel.endCell) {
+                clear();
+                sel = { row, startCell: cell, endCell: null };
+                paint();
+                return;
+            }
+            if (cell === sel.startCell) { go(); return; }
+            const cells = cellsOf(row);
+            const a = cells.indexOf(sel.startCell), b = cells.indexOf(cell);
+            if (b < a) { sel.startCell = cell; paint(); return; }
+            for (let i = a; i <= b; i++) {
+                if (!cells[i].classList.contains("free")) { // путь перекрыт бронью
+                    sel = { row, startCell: cell, endCell: null };
+                    paint();
+                    return;
+                }
+            }
+            sel.endCell = cell;
+            paint();
+        });
+    });
+    document.getElementById("hint-go").addEventListener("click", go);
+    document.getElementById("hint-reset").addEventListener("click", clear);
+    document.addEventListener("keydown", e => { if (e.key === "Escape") clear(); });
+})();
+</script>
+{% endblock %}

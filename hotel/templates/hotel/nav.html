@@ -1,0 +1,10 @@
+{% load i18n %}{% with current=request.resolver_match.url_name %}
+<nav>
+    <a class="nav-link{% if current == 'dashboard' %} active{% endif %}" href="{% url 'dashboard' %}">{% trans "Dashboard" %}</a>
+    <a class="nav-link{% if current == 'booking_list' %} active{% endif %}" href="{% url 'booking_list' %}">{% trans "Bookings" %}</a>
+    <a class="nav-link{% if current == 'day_sheet' %} active{% endif %}" href="{% url 'day_sheet' %}">{% trans "Day sheet" %}</a>
+    <a class="nav-link{% if current == 'calendar' %} active{% endif %}" href="{% url 'calendar' %}">{% trans "Calendar" %}</a>
+    <a class="nav-link{% if current == 'money' %} active{% endif %}" href="{% url 'money' %}">{% trans "Money" %}</a>
+    <a class="nav-link{% if current == 'reports' %} active{% endif %}" href="{% url 'reports' %}">{% trans "Reports" %}</a>
+    {% if user.is_staff %}<a class="nav-link" href="{% url 'admin:index' %}">{% trans "Administration" %}</a>{% endif %}
+</nav>{% endwith %}

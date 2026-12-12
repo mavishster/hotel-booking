@@ -1375,3 +1375,185 @@ class RoomAmountsReportTests(TestCase):
         self.assertEqual(response.context["rooms_total_amount"], Decimal("11500.00"))
         self.assertContains(response, "Итого по всем номерам")
         self.assertContains(response, "11 500 KGS")
+
+
+class BookingCalendarTests(TestCase):
+    def setUp(self):
+        user = get_user_model().objects.create_user("cal", password="pass-12345")
+        self.client.force_login(user)
+        room_type = RoomType.objects.create(name="Barnhouse", capacity=3)
+        self.room = Room.objects.create(room_type=room_type, number="B1")
+        self.other = Room.objects.create(room_type=room_type, number="B2")
+
+    def book(self, start, end, status=Booking.Status.CONFIRMED, name="Иван"):
+        return Booking.objects.create(
+            room=self.room, booking_mode="ROOM", check_in=start, check_out=end,
+            adults_count=2, total_price=Decimal("5000"), status=status,
+            guest_name=name, cancellation_reason="x",
+        )
+
+    def test_bars_are_clipped_to_window_and_cancelled_hidden(self):
+        self.book(date(2026, 12, 8), date(2026, 12, 12), name="Раньше")   # до окна, 2 ночи внутри
+        self.book(date(2026, 12, 20), date(2026, 12, 30), name="Позже")   # уходит за окно
+        self.book(date(2026, 12, 15), date(2026, 12, 16), Booking.Status.CANCELLED, name="Отмена")
+        response = self.client.get(reverse("calendar"), {"start": "2026-12-10", "days": "14"})
+        self.assertEqual(response.status_code, 200)
+        row = response.context["groups"][0]["rows"][0]
+        bars = {bar["booking"].guest_name: bar for bar in row["bars"]}
+        self.assertEqual(set(bars), {"Раньше", "Позже"})
+        self.assertEqual((bars["Раньше"]["col_start"], bars["Раньше"]["col_end"]), (1, 3))
+        self.assertTrue(bars["Раньше"]["starts_before"])
+        self.assertEqual((bars["Позже"]["col_start"], bars["Позже"]["col_end"]), (11, 15))
+        self.assertTrue(bars["Позже"]["ends_after"])
+        self.assertEqual(row["free_nights"], 14 - 2 - 4)
+        self.assertContains(response, "Шахматка")
+        # свободная клетка ведёт на создание брони с номером и датами
+        self.assertContains(response, f"room={self.room.pk}&check_in=2026-12-12&check_out=2026-12-13")
+
+    def test_bad_params_fall_back(self):
+        response = self.client.get(reverse("calendar"), {"start": "oops", "days": "999"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["days_count"], 14)
+
+    def test_create_redirects_back_only_to_local_next(self):
+        from hotel.views import _safe_next
+        from django.test import RequestFactory
+        factory = RequestFactory()
+        self.assertEqual(_safe_next(factory.get("/", {"next": "/calendar/?days=7"})), "/calendar/?days=7")
+        self.assertEqual(_safe_next(factory.get("/", {"next": "https://evil.example/"})), "")
+
+
+class DaySheetTests(TestCase):
+    def setUp(self):
+        user = get_user_model().objects.create_user("day", password="pass-12345")
+        self.client.force_login(user)
+        room_type = RoomType.objects.create(name="Barnhouse", capacity=4)
+        self.r1 = Room.objects.create(room_type=room_type, number="B1")
+        self.r2 = Room.objects.create(room_type=room_type, number="B2")
+        self.r3 = Room.objects.create(room_type=room_type, number="B3")
+
+    def book(self, room, start, end, **extra):
+        data = dict(room=room, booking_mode="ROOM", check_in=start, check_out=end,
+                    adults_count=2, total_price=Decimal("10000"),
+                    status=Booking.Status.CONFIRMED, cancellation_reason="x")
+        data.update(extra)
+        return Booking.objects.create(**data)
+
+    def test_meals_are_split_per_day(self):
+        from hotel.views_ops import meals_on_day
+        booking = self.book(self.r1, date(2026, 12, 10), date(2026, 12, 13),
+                            breakfast_count=6, lunch_count=5, dinner_count=6)
+        # 10-е: заезд — только ужин; 11-е и 12-е — всё; 13-е: выезд — завтрак и обед.
+        self.assertEqual(meals_on_day(booking, date(2026, 12, 10)), {"breakfast": 0, "lunch": 0, "dinner": 2})
+        self.assertEqual(meals_on_day(booking, date(2026, 12, 11)), {"breakfast": 2, "lunch": 2, "dinner": 2})
+        self.assertEqual(meals_on_day(booking, date(2026, 12, 13)), {"breakfast": 2, "lunch": 1, "dinner": 0})
+        total = {"breakfast": 0, "lunch": 0, "dinner": 0}
+        for offset in range(4):
+            for meal, count in meals_on_day(booking, date(2026, 12, 10 + offset)).items():
+                total[meal] += count
+        self.assertEqual(total, {"breakfast": 6, "lunch": 5, "dinner": 6})
+
+    def test_day_sheet_sections(self):
+        from datetime import time
+        day = date(2026, 12, 12)
+        arriving = self.book(self.r1, day, date(2026, 12, 14), guest_name="Заезд",
+                             arrival_time=time(15, 0), has_transfer=True,
+                             transfer_direction="ARRIVAL", transfer_note="Аэропорт")
+        leaving = self.book(self.r2, date(2026, 12, 10), day, guest_name="Выезд",
+                            status=Booking.Status.CHECKED_IN, breakfast_count=4,
+                            dietary_requirements=["Без свинины"])
+        staying = self.book(self.r3, date(2026, 12, 11), date(2026, 12, 13), guest_name="Живёт",
+                            has_transfer=True, transfer_direction="ARRIVAL")
+        self.book(self.r3, day, date(2026, 12, 13), guest_name="Отмена", status=Booking.Status.CANCELLED)
+
+        response = self.client.get(reverse("day_sheet"), {"date": "2026-12-12"})
+        self.assertEqual(response.status_code, 200)
+        ctx = response.context
+        self.assertEqual(ctx["arrivals"], [arriving])
+        self.assertEqual(ctx["departures"], [leaving])
+        self.assertEqual(ctx["staying"], [staying])
+        self.assertEqual([t["booking"] for t in ctx["transfers"]], [arriving])  # трансфер «Живёт» был при заезде 11-го
+        self.assertEqual(ctx["kitchen_totals"]["breakfast"], 2)
+        self.assertEqual(ctx["in_house_guests"], 4)  # «Заезд» + «Живёт», «Выезд» уезжает
+        self.assertContains(response, "Без свинины")
+        self.assertContains(response, "Аэропорт")
+        self.assertContains(response, "Заселить")
+        self.assertContains(response, "Выселить")
+        self.assertNotContains(response, "Отмена")
+
+    def test_check_in_from_day_sheet_returns_back(self):
+        booking = self.book(self.r1, date(2026, 12, 12), date(2026, 12, 14))
+        back = "/day/?date=2026-12-12"
+        response = self.client.post(
+            reverse("booking_change_status", args=[booking.pk]) + "?next=" + back,
+            {"status": "CHECKED_IN"},
+        )
+        self.assertRedirects(response, back, fetch_redirect_response=False)
+        booking.refresh_from_db()
+        self.assertEqual(booking.status, Booking.Status.CHECKED_IN)
+
+    def test_form_saves_times_and_transfer_details(self):
+        response = self.client.get(reverse("booking_create"), {"room": self.r1.pk})
+        self.assertContains(response, 'name="arrival_time"')
+        self.assertContains(response, 'name="transfer_direction"')
+
+
+class MoneyPageTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("cash", password="pass-12345")
+        self.client.force_login(self.user)
+        room_type = RoomType.objects.create(name="Barnhouse", capacity=4)
+        self.room = Room.objects.create(room_type=room_type, number="B1")
+        self.today = timezone.localdate()
+
+    def book(self, start, end, total="10000", **extra):
+        data = dict(room=self.room, booking_mode="ROOM", check_in=start, check_out=end,
+                    adults_count=2, total_price=Decimal(total),
+                    status=Booking.Status.CONFIRMED, cancellation_reason="x")
+        data.update(extra)
+        return Booking.objects.create(**data)
+
+    def pay(self, booking, amount, method="CASH", kind="PAYMENT"):
+        return Payment.objects.create(booking=booking, amount=Decimal(amount), method=method,
+                                      transaction_type=kind, created_by=self.user)
+
+    def test_debts_are_grouped(self):
+        t = self.today
+        left = self.book(t - timedelta(days=5), t - timedelta(days=3), guest_name="Уехал",
+                         status=Booking.Status.CHECKED_OUT)
+        self.pay(left, "4000")
+        staying = self.book(t - timedelta(days=1), t + timedelta(days=1), guest_name="Живёт")
+        soon = self.book(t + timedelta(days=3), t + timedelta(days=5), guest_name="Скоро")
+        paid = self.book(t + timedelta(days=10), t + timedelta(days=12), guest_name="Оплатил")
+        self.pay(paid, "10000")
+        self.book(t + timedelta(days=2), t + timedelta(days=4), guest_name="Отменил",
+                  status=Booking.Status.CANCELLED)
+
+        response = self.client.get(reverse("money"))
+        groups = response.context["groups"]
+        self.assertEqual(groups["left"]["items"], [left])
+        self.assertEqual(groups["left"]["sum"], Decimal("6000"))
+        self.assertEqual(groups["staying"]["items"], [staying])
+        self.assertEqual(groups["soon"]["items"], [soon])
+        self.assertEqual(groups["later"]["items"], [])
+        self.assertEqual(response.context["debts_total"], Decimal("26000"))
+        self.assertContains(response, "Без предоплаты")
+        self.assertNotContains(response, "Отменил")
+
+    def test_cash_desk_for_day(self):
+        booking = self.book(self.today, self.today + timedelta(days=2))
+        self.pay(booking, "5000", "CASH")
+        self.pay(booking, "3000", "CASHLESS")
+        self.pay(booking, "1000", "CASH", "REFUND")
+        old = self.pay(booking, "777", "CASH")
+        Payment.objects.filter(pk=old.pk).update(created_at=timezone.now() - timedelta(days=2))
+
+        response = self.client.get(reverse("money"), {"tab": "cash"})
+        ctx = response.context
+        self.assertEqual(len(ctx["payments"]), 3)
+        self.assertEqual(ctx["cash_total"], Decimal("7000"))
+        self.assertEqual(ctx["cash_box"]["income"], Decimal("5000"))
+        self.assertEqual(ctx["cash_box"]["refunds"], Decimal("1000"))
+        self.assertEqual(ctx["cash_box"]["net"], Decimal("4000"))
+        self.assertEqual(ctx["by_user"][0]["net"], Decimal("7000"))
+        self.assertContains(response, "Должно быть в кассе")

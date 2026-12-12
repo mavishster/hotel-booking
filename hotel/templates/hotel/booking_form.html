@@ -445,7 +445,7 @@
                 <h1>{% if booking %}{% trans "Edit booking" %}{% else %}{% trans "New booking" %}{% endif %}</h1>
                 <p class="subtitle">{% trans "Create a room or individual-bed reservation." %}</p>
             </div>
-            <a class="button" href="{% if booking %}{% url 'booking_detail' booking.id %}{% else %}{% url 'dashboard' %}{% endif %}">{% trans "Back" %}</a>
+            <a class="button" href="{% if booking %}{% url 'booking_detail' booking.id %}{% elif next_url %}{{ next_url }}{% else %}{% url 'dashboard' %}{% endif %}">{% trans "Back" %}</a>
         </div>
 
         <form method="post" class="card">
@@ -555,6 +555,18 @@
                 </div>
 
                 <div class="field">
+                    <label for="{{ form.arrival_time.id_for_label }}">{% trans "Arrival time" %}</label>
+                    {{ form.arrival_time }}
+                    {% for error in form.arrival_time.errors %}<div class="errors">{{ error }}</div>{% endfor %}
+                </div>
+
+                <div class="field">
+                    <label for="{{ form.departure_time.id_for_label }}">{% trans "Departure time" %}</label>
+                    {{ form.departure_time }}
+                    {% for error in form.departure_time.errors %}<div class="errors">{{ error }}</div>{% endfor %}
+                </div>
+
+                <div class="field">
                     <label for="{{ form.adults_count.id_for_label }}">{% trans "Adults" %}</label>
                     {{ form.adults_count }}
                     {% for error in form.adults_count.errors %}
@@ -623,6 +635,17 @@
                 <div class="field full">
                     <label class="check-line">{{ form.has_transfer }} {% trans "Transfer" %}</label>
                     <p class="help">{% trans "Enter the transfer amount below in the Price block." %}</p>
+                </div>
+
+                <div class="field" id="transfer-direction-field">
+                    <label for="{{ form.transfer_direction.id_for_label }}">{% trans "Transfer when" %}</label>
+                    {{ form.transfer_direction }}
+                </div>
+
+                <div class="field" id="transfer-note-field">
+                    <label for="{{ form.transfer_note.id_for_label }}">{% trans "Transfer: from / to" %}</label>
+                    {{ form.transfer_note }}
+                    {% for error in form.transfer_note.errors %}<div class="errors">{{ error }}</div>{% endfor %}
                 </div>
 
                 <fieldset class="field full">
@@ -751,7 +774,7 @@
             </section>
 
             <div class="actions">
-                <a class="button" href="{% if booking %}{% url 'booking_detail' booking.id %}{% else %}{% url 'dashboard' %}{% endif %}">{% trans "Cancel" %}</a>
+                <a class="button" href="{% if booking %}{% url 'booking_detail' booking.id %}{% elif next_url %}{{ next_url }}{% else %}{% url 'dashboard' %}{% endif %}">{% trans "Cancel" %}</a>
                 <button class="button primary" type="submit">{% if booking %}{% trans "Save changes" %}{% else %}{% trans "Create booking" %}{% endif %}</button>
             </div>
         </form>
@@ -1124,6 +1147,8 @@
 
             function updateTransferField() {
                 el("transfer-amount-field").hidden = !el("id_has_transfer").checked;
+                el("transfer-direction-field").hidden = !el("id_has_transfer").checked;
+                el("transfer-note-field").hidden = !el("id_has_transfer").checked;
             }
 
             function schedule() {

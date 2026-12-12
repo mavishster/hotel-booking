@@ -395,10 +395,25 @@ class Booking(models.Model):
         max_digits=10, decimal_places=2, default=0,
         help_text="Сумма за все ужины",
     )
+    arrival_time = models.TimeField("Время заезда", null=True, blank=True)
+    departure_time = models.TimeField("Время выезда", null=True, blank=True)
     has_transfer = models.BooleanField("Трансфер", default=False)
     transfer_amount = models.DecimalField(
         "Сумма за трансфер",
         max_digits=10, decimal_places=2, default=0,
+    )
+    transfer_direction = models.CharField(
+        "Трансфер когда",
+        max_length=10,
+        choices=[
+            ("ARRIVAL", _("On arrival")),
+            ("DEPARTURE", _("On departure")),
+            ("BOTH", _("Both ways")),
+        ],
+        default="ARRIVAL",
+    )
+    transfer_note = models.CharField(
+        "Трансфер: откуда/куда", max_length=200, blank=True
     )
     rate_plan = models.ForeignKey(
         "RatePlan",
@@ -551,6 +566,14 @@ class Booking(models.Model):
         if not self.has_transfer:
             return Decimal("0")
         return self.transfer_amount or Decimal("0")
+
+    @property
+    def transfer_on_arrival(self):
+        return self.has_transfer and self.transfer_direction in ("ARRIVAL", "BOTH")
+
+    @property
+    def transfer_on_departure(self):
+        return self.has_transfer and self.transfer_direction in ("DEPARTURE", "BOTH")
 
     @property
     def guest_count(self):

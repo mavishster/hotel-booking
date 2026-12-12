@@ -1,0 +1,1 @@
+{% load i18n %}{{ booking.adults_count }} {% trans "ad." %}{% if booking.children_count %} + {{ booking.children_count }} {% trans "ch." %}{% if booking.children_ages %} ({{ booking.children_ages|join:", " }} {% trans "y.o." %}){% endif %}{% endif %}

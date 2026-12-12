@@ -949,5 +949,328 @@ msgstr "ночей занято"
 msgid "Total for all rooms"
 msgstr "Итого по всем номерам"
 
+msgid "Calendar"
+msgstr "Шахматка"
+
+msgid ""
+"Click a free cell to create a booking: first the check-in night, then the "
+"last night."
+msgstr ""
+"Нажмите на свободную клетку, чтобы создать бронь: сначала ночь заезда, потом"
+" последнюю ночь."
+
+msgid "Earlier"
+msgstr "Раньше"
+
+msgid "Later"
+msgstr "Позже"
+
+msgid "Today"
+msgstr "Сегодня"
+
+msgid "d."
+msgstr "дн."
+
+msgid "Go"
+msgstr "Показать"
+
+msgid "Mo"
+msgstr "Пн"
+
+msgid "Tu"
+msgstr "Вт"
+
+msgid "We"
+msgstr "Ср"
+
+msgid "Th"
+msgstr "Чт"
+
+msgid "Fr"
+msgstr "Пт"
+
+msgid "Sa"
+msgstr "Сб"
+
+msgid "Su"
+msgstr "Вс"
+
+msgid "guests"
+msgstr "гост."
+
+msgid "beds"
+msgstr "кровати"
+
+msgid "Balance"
+msgstr "Остаток"
+
+msgid "Unpaid balance"
+msgstr "Есть долг"
+
+msgid "No active rooms."
+msgstr "Нет активных номеров."
+
+msgid "now tap the last night, or create for 1 night"
+msgstr "нажмите последнюю ночь или создайте на 1 ночь"
+
+msgid "%(counter)s free night"
+msgid_plural "%(counter)s free nights"
+msgstr[0] "%(counter)s свободная ночь"
+msgstr[1] "%(counter)s свободные ночи"
+msgstr[2] "%(counter)s свободных ночей"
+
+msgid "Day sheet"
+msgstr "День"
+
+msgid "Arrivals, departures, transfers and kitchen"
+msgstr "Заезды, выезды, трансферы и кухня"
+
+msgid "Everything that happens on the selected day."
+msgstr "Всё, что происходит в выбранный день."
+
+msgid "Previous day"
+msgstr "Предыдущий день"
+
+msgid "Next day"
+msgstr "Следующий день"
+
+msgid "Tomorrow"
+msgstr "Завтра"
+
+msgid "Print"
+msgstr "Печать"
+
+msgid "today"
+msgstr "сегодня"
+
+msgid "tomorrow"
+msgstr "завтра"
+
+msgid "Arrivals"
+msgstr "Заезды"
+
+msgid "Departures"
+msgstr "Выезды"
+
+msgid "Guests staying tonight"
+msgstr "Гостей на ночь"
+
+msgid "breakf."
+msgstr "завтр."
+
+msgid "lunch"
+msgstr "обед"
+
+msgid "dinner"
+msgstr "ужин"
+
+msgid "Due"
+msgstr "Долг"
+
+msgid "Collect"
+msgstr "Получить"
+
+msgid "Check in"
+msgstr "Заселить"
+
+msgid "Check out"
+msgstr "Выселить"
+
+msgid "No arrivals."
+msgstr "Заездов нет."
+
+msgid "No departures."
+msgstr "Выездов нет."
+
+msgid "Pick up"
+msgstr "Встретить"
+
+msgid "Drop off"
+msgstr "Отвезти"
+
+msgid "No transfers."
+msgstr "Трансферов нет."
+
+msgid "Kitchen"
+msgstr "Кухня"
+
+msgid "Room / guest"
+msgstr "Номер / гость"
+
+msgid "Breakf."
+msgstr "Завтр."
+
+msgid "Lunch"
+msgstr "Обед"
+
+msgid "Dinner"
+msgstr "Ужин"
+
+msgid "arrives"
+msgstr "заезжает"
+
+msgid "leaves"
+msgstr "выезжает"
+
+msgid "No meals on this day."
+msgstr "В этот день питания нет."
+
+msgid ""
+"Meals from the booking are split evenly across the stay: breakfasts and "
+"lunches on the day after each night, dinners on the evening of each night."
+msgstr ""
+"Питание из брони делится поровну по дням проживания: завтраки и обеды — на "
+"следующий день после каждой ночи, ужины — вечером каждой ночи."
+
+msgid "Staying"
+msgstr "Проживают"
+
+msgid "until"
+msgstr "до"
+
+msgid "Nobody else is staying."
+msgstr "Больше никто не проживает."
+
+msgid "ad."
+msgstr "взр."
+
+msgid "ch."
+msgstr "дет."
+
+msgid "y.o."
+msgstr "лет"
+
+msgid "Arrival time"
+msgstr "Время заезда"
+
+msgid "Departure time"
+msgstr "Время выезда"
+
+msgid "Transfer when"
+msgstr "Трансфер когда"
+
+msgid "Transfer: from / to"
+msgstr "Трансфер: откуда / куда"
+
+msgid "On arrival"
+msgstr "При заезде"
+
+msgid "On departure"
+msgstr "При выезде"
+
+msgid "Both ways"
+msgstr "Туда и обратно"
+
+msgid "e.g. Bishkek airport, flight at 14:30"
+msgstr "напр. аэропорт Бишкек, рейс в 14:30"
+
+msgid "Arrival / departure time"
+msgstr "Время заезда / выезда"
+
+msgid "%(counter)s night"
+msgid_plural "%(counter)s nights"
+msgstr[0] "%(counter)s ночь"
+msgstr[1] "%(counter)s ночи"
+msgstr[2] "%(counter)s ночей"
+
+msgid "%(counter)s booking with special diet"
+msgid_plural "%(counter)s bookings with special diet"
+msgstr[0] "%(counter)s бронь с особым питанием"
+msgstr[1] "%(counter)s брони с особым питанием"
+msgstr[2] "%(counter)s броней с особым питанием"
+
+msgid "Money"
+msgstr "Деньги"
+
+msgid "Guest debts and daily cash"
+msgstr "Долги гостей и касса за день"
+
+msgid "Who still owes and what came into the cash desk."
+msgstr "Кто ещё должен и что поступило в кассу."
+
+msgid "Guest debts"
+msgstr "Долги гостей"
+
+msgid "Cash desk"
+msgstr "Касса за день"
+
+msgid "Total owed"
+msgstr "Всего долгов"
+
+msgid "Already left but not fully paid"
+msgstr "Выехали, но не доплатили"
+
+msgid "Staying now"
+msgstr "Проживают сейчас"
+
+msgid "Arriving within 7 days"
+msgstr "Заезд в ближайшие 7 дней"
+
+msgid "Arriving later"
+msgstr "Заезд позже"
+
+msgid "of"
+msgstr "из"
+
+msgid "No prepayment"
+msgstr "Без предоплаты"
+
+msgid "Nobody owes anything."
+msgstr "Долгов нет."
+
+msgid "refunds"
+msgstr "возвраты"
+
+msgid "Total for the day"
+msgstr "Всего за день"
+
+msgid "Payments minus refunds"
+msgstr "Оплаты минус возвраты"
+
+msgid "By employee"
+msgstr "По сотрудникам"
+
+msgid "No payments on this day."
+msgstr "В этот день оплат не было."
+
+msgid "Cash to hand over"
+msgstr "Наличные в кассе"
+
+msgid "Cash received"
+msgstr "Получено наличными"
+
+msgid "Cash refunded"
+msgstr "Возвращено наличными"
+
+msgid "Should be in the cash box"
+msgstr "Должно быть в кассе"
+
+msgid "Operations"
+msgstr "Операции"
+
+msgid "Time"
+msgstr "Время"
+
+msgid "Method"
+msgstr "Способ"
+
+msgid "Employee"
+msgstr "Сотрудник"
+
+msgid "prepayment"
+msgstr "предоплата"
+
+msgid "%(counter)s booking"
+msgid_plural "%(counter)s bookings"
+msgstr[0] "%(counter)s бронь"
+msgstr[1] "%(counter)s брони"
+msgstr[2] "%(counter)s броней"
+
+msgid "%(counter)s operation"
+msgid_plural "%(counter)s operations"
+msgstr[0] "%(counter)s операция"
+msgstr[1] "%(counter)s операции"
+msgstr[2] "%(counter)s операций"
+
 #~ msgid "Entire glamping unit"
 #~ msgstr "Комната целиком"
