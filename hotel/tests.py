@@ -1245,3 +1245,15 @@ class ManualStayPriceWithExtrasTests(TestCase):
         ))
         booking.refresh_from_db()
         self.assertEqual(booking.total_price, Decimal("7500.00"))
+
+
+class RateRuleAdminListTests(TestCase):
+    def test_list_shows_plan_and_type(self):
+        admin_user = get_user_model().objects.create_superuser("rules", password="pass-12345")
+        self.client.force_login(admin_user)
+        room_type = RoomType.objects.create(name="Glamping Big", capacity=4)
+        plan = RatePlan.objects.create(name="Ночь с завтраком Glamping Big", booking_mode="ROOM", room_type=room_type)
+        RateRule.objects.create(rate_plan=plan, name="Базовая", is_base=True, price=Decimal("10000"))
+        page = self.client.get(reverse("admin:hotel_raterule_changelist"))
+        self.assertContains(page, "Ночь с завтраком Glamping Big")
+        self.assertContains(page, "Тип домика")

@@ -42,7 +42,33 @@ class RatePlanAdmin(admin.ModelAdmin):
     list_editable = ("is_active",)
     list_filter = ("is_active", "room_type")
     search_fields = ("name",)
-admin.site.register(RateRule)
+
+
+@admin.register(RateRule)
+class RateRuleAdmin(admin.ModelAdmin):
+    list_display = (
+        "rate_plan",
+        "room_type_name",
+        "name",
+        "price",
+        "is_base",
+        "start_date",
+        "end_date",
+        "weekdays",
+        "priority",
+        "is_active",
+    )
+    list_display_links = ("rate_plan", "name")
+    list_editable = ("price",)
+    list_filter = ("rate_plan__room_type", "is_base", "rate_plan__is_active")
+    search_fields = ("name", "rate_plan__name")
+    ordering = ("rate_plan__room_type__name", "rate_plan__name", "-is_base", "-priority")
+    list_select_related = ("rate_plan", "rate_plan__room_type", "rate_plan__room")
+
+    @admin.display(description="Тип домика", ordering="rate_plan__room_type__name")
+    def room_type_name(self, obj):
+        plan = obj.rate_plan
+        return plan.room_type or plan.room
 
 
 @admin.register(BookingSourceOption)
