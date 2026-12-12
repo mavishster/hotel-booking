@@ -98,7 +98,7 @@ class BookingAdminForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         current_source = self.instance.booking_source if self.instance.pk else None
         self.fields["booking_source"].choices = booking_source_choices(current_source)
-        for name in ("lunch_amount", "dinner_amount"):
+        for name in ("lunch_amount", "dinner_amount", "transfer_amount"):
             if name in self.fields:
                 self.fields[name].required = False
 
@@ -128,7 +128,7 @@ class BookingAdminForm(forms.ModelForm):
         if cleaned_data.get("children_count") is None:
             cleaned_data["children_count"] = 0
 
-        for name in ("lunch_amount", "dinner_amount"):
+        for name in ("lunch_amount", "dinner_amount", "transfer_amount"):
             if cleaned_data.get(name) is None:
                 cleaned_data[name] = 0
 

@@ -48,6 +48,7 @@ def _price_labels(request):
         "years": _("years old"),
         "lunches_label": _("Lunches"),
         "pcs": _("pcs."),
+        "transfer": _("Transfer"),
         "dinners_label": _("Dinners"),
         "child_n": _("Child"),
         "choose_age": _("— age —"),
@@ -370,6 +371,8 @@ def reports(request):
         lunch_amount=Sum("lunch_amount"),
         dinners=Sum("dinner_count"),
         dinner_amount=Sum("dinner_amount"),
+        transfers=Count("id", filter=Q(has_transfer=True)),
+        transfer_amount=Sum("transfer_amount", filter=Q(has_transfer=True)),
     )
     meals = {key: value or 0 for key, value in meals.items()}
     meals["amount"] = meals["lunch_amount"] + meals["dinner_amount"]

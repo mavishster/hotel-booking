@@ -184,7 +184,7 @@
 
         th,
         td {
-            padding: 14px 12px;
+            padding: 14px 10px;
             border-bottom: 1px solid var(--border);
         }
 
@@ -552,9 +552,9 @@
                             <tr>
                                 <th>{% trans "Guest" %}</th>
                                 <th>{% trans "Room" %}</th>
-                                <th>{% trans "Check-in" %}</th>
-                                <th>{% trans "Check-out" %}</th>
+                                <th>{% trans "Dates" %}</th>
                                 <th>{% trans "Guests" %}</th>
+                                <th class="num">{% trans "Transfer" %}</th>
                                 <th class="num">{% trans "Total amount" %}</th>
                                 <th class="num">{% trans "Paid" %}</th>
                                 <th class="num">{% trans "Balance due" %}</th>
@@ -573,10 +573,12 @@
                                     {% endif %}
                                 </td>
                                 <td data-label="{% trans "Room" %}">{{ booking.room.number }}</td>
-                                <td data-label="{% trans "Check-in" %}">{{ booking.check_in|date:"d.m.Y" }}</td>
-                                <td data-label="{% trans "Check-out" %}">{{ booking.check_out|date:"d.m.Y" }}</td>
+                                <td data-label="{% trans "Dates" %}" class="dates">{{ booking.check_in|date:"d.m.Y" }}<br><span class="muted">→ {{ booking.check_out|date:"d.m.Y" }}</span></td>
                                 <td data-label="{% trans "Guests" %}">
                                     {% blocktrans count counter=booking.adults_count %}{{ counter }} adult{% plural %}{{ counter }} adults{% endblocktrans %}{% if booking.children_count %}<br>{% blocktrans count counter=booking.children_count %}{{ counter }} child{% plural %}{{ counter }} children{% endblocktrans %}{% endif %}
+                                </td>
+                                <td data-label="{% trans "Transfer" %}" class="num">
+                                    {% if booking.has_transfer %}{{ booking.transfer_amount|floatformat:"-2g" }}{% else %}<span class="muted">—</span>{% endif %}
                                 </td>
                                 <td data-label="{% trans "Total amount" %}" class="num">
                                     {% if booking.total_price is not None %}{{ booking.total_price|floatformat:"-2g" }}{% else %}<span class="muted">—</span>{% endif %}

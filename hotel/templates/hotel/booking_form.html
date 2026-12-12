@@ -300,6 +300,20 @@
             margin-bottom: 14px;
         }
 
+        .check-line {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .check-line input {
+            width: 20px;
+            min-height: 20px;
+            height: 20px;
+        }
+
         .meal-price label {
             display: block;
             margin-bottom: 6px;
@@ -597,6 +611,11 @@
                     {% endfor %}
                 </div>
 
+                <div class="field full">
+                    <label class="check-line">{{ form.has_transfer }} {% trans "Transfer" %}</label>
+                    <p class="help">{% trans "Enter the transfer amount below in the Price block." %}</p>
+                </div>
+
                 <fieldset class="field full">
                     <legend>{% trans "Dietary requirements" %}</legend>
                     <div class="bed-options">
@@ -667,6 +686,11 @@
                                 <label for="{{ form.dinner_amount.id_for_label }}">{% trans "Dinners, total" %}</label>
                                 <div class="price-input">{{ form.dinner_amount }}<span>KGS</span></div>
                                 {% for error in form.dinner_amount.errors %}<div class="errors">{{ error }}</div>{% endfor %}
+                            </div>
+                            <div class="meal-price" id="transfer-amount-field" hidden>
+                                <label for="{{ form.transfer_amount.id_for_label }}">{% trans "Transfer, amount" %}</label>
+                                <div class="price-input">{{ form.transfer_amount }}<span>KGS</span></div>
+                                {% for error in form.transfer_amount.errors %}<div class="errors">{{ error }}</div>{% endfor %}
                             </div>
                         </div>
                         <table class="price-table" id="price-table" hidden>
@@ -1042,7 +1066,20 @@
                     });
                     rows.appendChild(tr);
                 });
-                const total = Number(data.total) + mealsTotal;
+                const transferOn = el("id_has_transfer").checked;
+                const transferAmount = transferOn ? Number(fieldValue("transfer_amount") || 0) : 0;
+                if (transferOn) {
+                    const tr = document.createElement("tr");
+                    tr.className = "meal-row";
+                    [L.transfer, "", transferAmount ? money(transferAmount) : "—"].forEach((text, i) => {
+                        const td = document.createElement("td");
+                        td.textContent = text;
+                        if (i === 2) td.className = "num";
+                        tr.appendChild(td);
+                    });
+                    rows.appendChild(tr);
+                }
+                const total = Number(data.total) + mealsTotal + transferAmount;
                 el("price-total").textContent = money(total);
                 calculatedTotal = total;
                 updateDiscount();
@@ -1065,7 +1102,12 @@
                 }
             }
 
+            function updateTransferField() {
+                el("transfer-amount-field").hidden = !el("id_has_transfer").checked;
+            }
+
             function schedule() {
+                updateTransferField();
                 clearTimeout(timer);
                 timer = setTimeout(refresh, 300);
             }
@@ -1077,6 +1119,7 @@
             form.addEventListener("change", (event) => {
                 if (event.target !== manual && event.target !== prepayment && event.target.name !== "prepayment_method") schedule();
             });
+            updateTransferField();
             refresh();
         })();
     </script>

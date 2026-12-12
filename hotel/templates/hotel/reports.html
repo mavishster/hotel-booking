@@ -335,12 +335,13 @@
                     {% else %}<p class="empty">{% trans "No bookings in this period." %}</p>{% endif %}
                 </article>
                 <article class="panel">
-                    <div class="panel-heading"><div><h2>{% trans "Meals" %}</h2><p>{% trans "Check-in in the selected period, without cancelled" %}</p></div></div>
+                    <div class="panel-heading"><div><h2>{% trans "Meals and transfers" %}</h2><p>{% trans "Check-in in the selected period, without cancelled" %}</p></div></div>
                     <div class="mix-list">
                         <div class="mix-row"><div class="row-heading"><span>{% trans "Breakfasts" %} ({% trans "included" %})</span><strong>{{ meals.breakfasts }}</strong></div></div>
                         <div class="mix-row"><div class="row-heading"><span>{% trans "Lunches" %}: {{ meals.lunches }}</span><strong>{{ meals.lunch_amount|floatformat:"-2g" }} KGS</strong></div></div>
                         <div class="mix-row"><div class="row-heading"><span>{% trans "Dinners" %}: {{ meals.dinners }}</span><strong>{{ meals.dinner_amount|floatformat:"-2g" }} KGS</strong></div></div>
                         <div class="mix-row"><div class="row-heading"><span><b>{% trans "Total for lunches and dinners" %}</b></span><strong>{{ meals.amount|floatformat:"-2g" }} KGS</strong></div></div>
+                        <div class="mix-row"><div class="row-heading"><span>{% trans "Transfers" %}: {{ meals.transfers }}</span><strong>{{ meals.transfer_amount|floatformat:"-2g" }} KGS</strong></div></div>
                     </div>
                 </article>
             </section>

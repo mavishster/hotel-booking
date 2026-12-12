@@ -717,13 +717,13 @@ class PrepaymentAndPaymentsTests(TestCase):
 
     def test_prepayment_on_create_and_balance_in_list(self):
         self.client.post(reverse("booking_create"), self.post_data(
-            manual_total_price="4000", prepayment_amount="1000", prepayment_method="CARD",
+            manual_total_price="4000", prepayment_amount="1000", prepayment_method="CASHLESS",
         ))
         booking = Booking.objects.get()
         prepayment = booking.payments.get()
         self.assertTrue(prepayment.is_prepayment)
         self.assertEqual(prepayment.amount, Decimal("1000.00"))
-        self.assertEqual(prepayment.method, "CARD")
+        self.assertEqual(prepayment.method, "CASHLESS")
         money = booking.payment_summary()
         self.assertEqual(money["balance"], Decimal("3000.00"))
 
@@ -1160,3 +1160,48 @@ class StandardRatePlansTests(TestCase):
         call_command("create_rate_plans", stdout=out)
         self.assertIn("Glamping Big", out.getvalue())
         self.assertEqual(RatePlan.objects.count(), 12)
+
+
+class TransferAndPaymentMethodTests(TestCase):
+    def setUp(self):
+        user = get_user_model().objects.create_user("transfer", password="pass-12345")
+        self.client.force_login(user)
+        room_type = RoomType.objects.create(name="Burnhouse", capacity=3)
+        self.room = Room.objects.create(room_type=room_type, number="B1")
+        plan = RatePlan.objects.create(name="B", booking_mode="ROOM", pricing_mode="PER_PERSON", room_type=room_type)
+        RateRule.objects.create(rate_plan=plan, name="Базовая", is_base=True, price=Decimal("2500"))
+
+    def data(self, **extra):
+        data = {
+            "guest_name": "Гость", "room": self.room.pk, "booking_mode": "ROOM",
+            "check_in": "2026-10-20", "check_out": "2026-10-21", "booking_source": "Телефон",
+            "adults_count": 2, "children_count": 0, "children_ages": "[]", "status": "CONFIRMED",
+        }
+        data.update(extra)
+        return data
+
+    def test_transfer_added_to_total_and_shown(self):
+        self.client.post(reverse("booking_create"), self.data(has_transfer="on", transfer_amount="1500", lunch_amount="1000"))
+        booking = Booking.objects.get()
+        self.assertTrue(booking.has_transfer)
+        self.assertEqual(booking.total_price, Decimal("7500.00"))  # 5000 + 1000 + 1500
+        page = self.client.get(reverse("booking_list"))
+        self.assertContains(page, '1 500')
+        self.assertContains(self.client.get(reverse("booking_detail", args=[booking.pk])), "1 500 KGS")
+        report = self.client.get(reverse("reports"), {"start_date": "2026-10-01", "end_date": "2026-10-31"})
+        self.assertEqual(report.context["meals"]["transfers"], 1)
+        self.assertEqual(report.context["meals"]["transfer_amount"], Decimal("1500.00"))
+
+    def test_amount_ignored_without_checkbox(self):
+        self.client.post(reverse("booking_create"), self.data(transfer_amount="1500"))
+        booking = Booking.objects.get()
+        self.assertFalse(booking.has_transfer)
+        self.assertEqual(booking.transfer_amount, 0)
+        self.assertEqual(booking.total_price, Decimal("5000.00"))
+
+    def test_only_cash_and_cashless(self):
+        self.assertEqual(Payment.Method.values, ["CASH", "CASHLESS"])
+        page = self.client.get(reverse("booking_create")).content.decode()
+        self.assertIn("Наличные", page)
+        self.assertIn("Безналичные", page)
+        self.assertNotIn("Онлайн", page)

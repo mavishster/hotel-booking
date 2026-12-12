@@ -104,6 +104,8 @@ class BookingForm(forms.ModelForm):
             "dinner_count",
             "lunch_amount",
             "dinner_amount",
+            "has_transfer",
+            "transfer_amount",
             "rate_plan",
             "dietary_requirements",
             "allergies",
@@ -117,6 +119,7 @@ class BookingForm(forms.ModelForm):
             "allergies": forms.Textarea(attrs={"rows": 2}),
             "lunch_amount": forms.NumberInput(attrs={"min": 0, "step": "any"}),
             "dinner_amount": forms.NumberInput(attrs={"min": 0, "step": "any"}),
+            "transfer_amount": forms.NumberInput(attrs={"min": 0, "step": "any"}),
             "meal_notes": forms.Textarea(attrs={"rows": 2}),
             "internal_notes": forms.Textarea(attrs={"rows": 2}),
         }
@@ -124,7 +127,7 @@ class BookingForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         
         super().__init__(*args, **kwargs)
-        for name in ("lunch_amount", "dinner_amount"):
+        for name in ("lunch_amount", "dinner_amount", "transfer_amount"):
             self.fields[name].required = False
 
         # Тарифы: активные (и текущий тариф брони, даже если его уже выключили).
@@ -235,7 +238,7 @@ class BookingForm(forms.ModelForm):
     def apply_price(self, booking, calculated_total):
         """Сохраняет расчётную цену и, если указан, ручной итог."""
         manual_total = self.cleaned_data.get("manual_total_price")
-        calculated_total = calculated_total + booking.meals_total
+        calculated_total = calculated_total + booking.meals_total + booking.transfer_total
         booking.calculated_price = calculated_total
         if manual_total is not None:
             booking.total_price = manual_total
@@ -271,6 +274,14 @@ class BookingForm(forms.ModelForm):
 
     def clean_lunch_amount(self):
         value = self.cleaned_data.get("lunch_amount") or 0
+        if value < 0:
+            raise forms.ValidationError(_("Price cannot be negative."))
+        return value
+
+    def clean_transfer_amount(self):
+        if not self.cleaned_data.get("has_transfer"):
+            return 0
+        value = self.cleaned_data.get("transfer_amount") or 0
         if value < 0:
             raise forms.ValidationError(_("Price cannot be negative."))
         return value

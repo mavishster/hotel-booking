@@ -887,5 +887,26 @@ msgstr "Без тарифа"
 msgid "Total for lunches and dinners"
 msgstr "Итого за обеды и ужины"
 
+msgid "Cashless"
+msgstr "Безналичные"
+
+msgid "Transfer"
+msgstr "Трансфер"
+
+msgid "Transfers"
+msgstr "Трансферы"
+
+msgid "Transfer, amount"
+msgstr "Трансфер, сумма"
+
+msgid "Enter the transfer amount below in the Price block."
+msgstr "Сумму за трансфер укажите ниже, в блоке «Стоимость»."
+
+msgid "Meals and transfers"
+msgstr "Питание и трансферы"
+
+msgid "Dates"
+msgstr "Даты"
+
 #~ msgid "Entire glamping unit"
 #~ msgstr "Комната целиком"

@@ -379,6 +379,11 @@ class Booking(models.Model):
         max_digits=10, decimal_places=2, default=0,
         help_text="Сумма за все ужины",
     )
+    has_transfer = models.BooleanField("Трансфер", default=False)
+    transfer_amount = models.DecimalField(
+        "Сумма за трансфер",
+        max_digits=10, decimal_places=2, default=0,
+    )
     rate_plan = models.ForeignKey(
         "RatePlan",
         on_delete=models.SET_NULL,
@@ -525,6 +530,13 @@ class Booking(models.Model):
         return (self.lunch_amount or Decimal("0")) + (self.dinner_amount or Decimal("0"))
 
     @property
+    def transfer_total(self):
+        from decimal import Decimal
+        if not self.has_transfer:
+            return Decimal("0")
+        return self.transfer_amount or Decimal("0")
+
+    @property
     def guest_count(self):
         return self.adults_count + self.children_count
 
@@ -558,10 +570,7 @@ class Payment(models.Model):
 
     class Method(models.TextChoices):
         CASH = "CASH", _("Cash")
-        CARD = "CARD", _("Card")
-        BANK_TRANSFER = "BANK_TRANSFER", _("Bank transfer")
-        ONLINE = "ONLINE", _("Online")
-        OTHER = "OTHER", _("Other")
+        CASHLESS = "CASHLESS", _("Cashless")
 
     booking = models.ForeignKey(
         Booking,
