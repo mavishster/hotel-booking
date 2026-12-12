@@ -4,6 +4,7 @@ from django.contrib import admin
 from django.http import JsonResponse
 from django.urls import path, reverse
 from .models import (
+    AuditLog,
     Bed,
     Booking,
     BookingSourceOption,
@@ -38,8 +39,8 @@ admin.site.register(Bed)
 
 @admin.register(RatePlan)
 class RatePlanAdmin(admin.ModelAdmin):
-    list_display = ("name", "room_type", "room", "pricing_mode", "includes_breakfast", "is_active")
-    list_editable = ("is_active",)
+    list_display = ("name", "room_type", "room", "pricing_mode", "includes_breakfast", "is_default", "is_active")
+    list_editable = ("is_default", "is_active")
     list_filter = ("is_active", "room_type")
     search_fields = ("name",)
 
@@ -148,6 +149,9 @@ class BookingAdminForm(forms.ModelForm):
             self.fields["beds"].queryset = Bed.objects.none()
 
 
+    def clean_children_ages(self):
+        return self.cleaned_data.get("children_ages") or []
+
     def clean(self):
         cleaned_data = super().clean()
 
@@ -254,3 +258,22 @@ class BookingAdmin(admin.ModelAdmin):
     def save_related(self, request, form, formsets, change):
         # BookingForm's M2M value is committed under the same room lock in save_model.
         super().save_related(request, form, formsets, change)
+
+
+@admin.register(AuditLog)
+class AuditLogAdmin(admin.ModelAdmin):
+    """Журнал только для просмотра: записи нельзя добавить, изменить или удалить."""
+
+    list_display = ("created_at", "username", "action", "booking_label", "details")
+    list_filter = ("action", "username", "created_at")
+    search_fields = ("booking_label", "details", "username")
+    date_hierarchy = "created_at"
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

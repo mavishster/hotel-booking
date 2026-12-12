@@ -47,7 +47,7 @@
         </div>
         {% if payments %}
         <table class="pay-table">
-            <thead><tr><th>{% trans "Date" %}</th><th>{% trans "Type" %}</th><th>{% trans "Payment method" %}</th><th>{% trans "Comment" %}</th><th class="num">{% trans "Amount" %}</th>{% if perms.hotel.delete_payment %}<th></th>{% endif %}</tr></thead>
+            <thead><tr><th>{% trans "Date" %}</th><th>{% trans "Type" %}</th><th>{% trans "Payment method" %}</th><th>{% trans "Comment" %}</th><th>{% trans "Recorded by" %}</th><th class="num">{% trans "Amount" %}</th>{% if perms.hotel.delete_payment %}<th></th>{% endif %}</tr></thead>
             <tbody>
             {% for payment in payments %}
             <tr>
@@ -55,6 +55,7 @@
                 <td>{% if payment.transaction_type == "REFUND" %}{% trans "Refund" %}{% elif payment.is_prepayment %}{% trans "Prepayment" %}{% else %}{% trans "Payment" %}{% endif %}</td>
                 <td>{{ payment.get_method_display }}</td>
                 <td>{{ payment.comment|default:"—" }}</td>
+                <td>{{ payment.created_by.get_username|default:"—" }}</td>
                 <td class="num{% if payment.transaction_type == 'REFUND' %} refund{% endif %}">{% if payment.transaction_type == "REFUND" %}−{% endif %}{{ payment.amount|floatformat:"-2g" }}</td>
                 {% if perms.hotel.delete_payment %}
                 <td class="num del">

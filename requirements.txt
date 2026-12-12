@@ -7,3 +7,4 @@ sqlparse==0.6.0
 dj-database-url==3.1.2
 gunicorn==27.0.1
 whitenoise==6.12.0
+django-axes==9.1.0

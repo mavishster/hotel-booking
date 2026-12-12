@@ -1257,3 +1257,92 @@ class RateRuleAdminListTests(TestCase):
         page = self.client.get(reverse("admin:hotel_raterule_changelist"))
         self.assertContains(page, "Ночь с завтраком Glamping Big")
         self.assertContains(page, "Тип домика")
+
+
+class SecurityAndAuditTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("anna", password="Correct-pass-123")
+        room_type = RoomType.objects.create(name="Barnhouse", capacity=3)
+        self.room = Room.objects.create(room_type=room_type, number="B1")
+        self.plans = []
+        for name, price, default in [("Без завтрака", "2200", False), ("С завтраком", "2500", True)]:
+            plan = RatePlan.objects.create(
+                name=name, booking_mode="ROOM", pricing_mode="PER_PERSON",
+                room_type=room_type, is_default=default,
+            )
+            RateRule.objects.create(rate_plan=plan, name="Базовая", is_base=True, price=Decimal(price))
+            self.plans.append(plan)
+
+    def data(self, **extra):
+        data = {
+            "guest_name": "Гость", "room": self.room.pk, "booking_mode": "ROOM",
+            "check_in": "2026-10-20", "check_out": "2026-10-21", "booking_source": "Телефон",
+            "adults_count": 2, "children_count": 0, "children_ages": "[]", "status": "CONFIRMED",
+        }
+        data.update(extra)
+        return data
+
+    def test_login_locked_after_five_wrong_passwords(self):
+        url = reverse("login")
+        for _ in range(5):
+            self.client.post(url, {"username": "anna", "password": "wrong"})
+        response = self.client.post(url, {"username": "anna", "password": "Correct-pass-123"})
+        self.assertContains(response, "Слишком много попыток", status_code=429)
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_correct_password_still_works(self):
+        response = self.client.post(reverse("login"), {"username": "anna", "password": "Correct-pass-123"})
+        self.assertEqual(response.status_code, 302)
+
+    def test_client_ip_uses_last_forwarded_value(self):
+        from django.test import RequestFactory
+        from .security import client_ip
+        request = RequestFactory().get("/", HTTP_X_FORWARDED_FOR="1.1.1.1, 203.0.113.7", REMOTE_ADDR="10.0.0.1")
+        self.assertEqual(client_ip(request), "203.0.113.7")
+
+    def test_actions_are_logged(self):
+        from .models import AuditLog
+        self.client.force_login(self.user)
+        self.client.post(reverse("booking_create"), self.data(prepayment_amount="1000"))
+        booking = Booking.objects.get()
+        self.client.post(reverse("booking_add_payment", args=[booking.pk]), {"amount": "2000", "method": "CASH"})
+        payment = booking.payments.get(is_prepayment=False)
+        self.assertEqual(payment.created_by, self.user)
+        admin_user = get_user_model().objects.create_superuser("boss", password="Boss-pass-123")
+        self.client.force_login(admin_user)
+        self.client.post(reverse("payment_delete", args=[payment.pk]))
+        self.client.post(reverse("booking_delete", args=[booking.pk]))
+        actions = list(AuditLog.objects.order_by("created_at").values_list("action", "username"))
+        self.assertEqual(actions, [
+            ("BOOKING_CREATED", "anna"),
+            ("PAYMENT_ADDED", "anna"),
+            ("PAYMENT_ADDED", "anna"),
+            ("PAYMENT_DELETED", "boss"),
+            ("BOOKING_DELETED", "boss"),
+        ])
+        deleted = AuditLog.objects.get(action="BOOKING_DELETED")
+        self.assertIn("Гость", deleted.booking_label)
+        self.assertIn("1000.00", deleted.details)
+
+    def test_audit_log_is_read_only_in_admin(self):
+        admin_user = get_user_model().objects.create_superuser("root2", password="Root-pass-123")
+        self.client.force_login(admin_user)
+        self.assertEqual(self.client.get(reverse("admin:hotel_auditlog_add")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("admin:hotel_auditlog_changelist")).status_code, 200)
+
+    def test_default_plan_used_when_none_selected(self):
+        self.client.force_login(self.user)
+        self.client.post(reverse("booking_create"), self.data())
+        self.assertEqual(Booking.objects.get().rate_plan, self.plans[1])
+
+    def test_only_one_default_per_type(self):
+        self.plans[0].is_default = True
+        self.plans[0].save()
+        self.plans[1].refresh_from_db()
+        self.assertFalse(self.plans[1].is_default)
+
+    def test_booking_type_hidden_without_beds(self):
+        self.client.force_login(self.user)
+        page = self.client.get(reverse("booking_create")).content.decode()
+        self.assertIn('type="hidden" name="booking_mode" value="ROOM"', page)
+        self.assertNotIn("Тип бронирования</label>", page)

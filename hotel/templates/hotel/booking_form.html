@@ -498,6 +498,9 @@
                     {% endfor %}
                 </div>
 
+                {% if form.single_booking_mode %}
+                {{ form.booking_mode }}
+                {% else %}
                 <div class="field">
                     <label for="{{ form.booking_mode.id_for_label }}">{% trans "Booking type" %}</label>
                     {{ form.booking_mode }}
@@ -505,8 +508,9 @@
                     <div class="errors">{{ error }}</div>
                     {% endfor %}
                 </div>
+                {% endif %}
 
-                <div class="field full" id="rate-plan-field">
+                <div class="field{% if not form.single_booking_mode %} full{% endif %}" id="rate-plan-field">
                     <label for="{{ form.rate_plan.id_for_label }}">{{ form.rate_plan.label }}</label>
                     {{ form.rate_plan }}
                     <p class="help" id="rate-plan-empty" hidden>{% trans "No active rates for this room. Add or switch on a rate in Administration → Rate plans." %}</p>
@@ -798,7 +802,11 @@
                 if (fits) visible.push(option);
             });
             if (planField.selectedOptions[0] && planField.selectedOptions[0].disabled) planField.value = "";
-            if (visible.length === 1 && !planField.value) planField.value = visible[0].value;
+            if (!planField.value) {
+                const preferred = visible.find((o) => planInfo[o.value].default) ||
+                    (visible.length === 1 ? visible[0] : null);
+                if (preferred) planField.value = preferred.value;
+            }
             document.getElementById("rate-plan-empty").hidden = !room || visible.length > 0;
             planField.dispatchEvent(new Event("change", {bubbles: true}));
         }

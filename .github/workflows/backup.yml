@@ -1,0 +1,48 @@
+# Ежедневная резервная копия базы (Neon).
+# Копия шифруется паролем и хранится 30 дней в разделе Actions → Backup → Artifacts.
+#
+# Нужны два секрета в GitHub: Settings → Secrets and variables → Actions:
+#   BACKUP_DATABASE_URL  — строка подключения к Neon (та же, что DATABASE_URL в Render)
+#   BACKUP_PASSPHRASE    — длинный пароль для шифрования копий (сохраните его отдельно!)
+name: Backup
+
+on:
+  schedule:
+    - cron: "17 20 * * *"   # каждый день в 02:17 по Бишкеку
+  workflow_dispatch:         # кнопка «Run workflow» для ручного запуска
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check secrets
+        env:
+          DB: ${{ secrets.BACKUP_DATABASE_URL }}
+          PASS: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [ -z "$DB" ] || [ -z "$PASS" ]; then
+            echo "::error::Добавьте секреты BACKUP_DATABASE_URL и BACKUP_PASSPHRASE"
+            exit 1
+          fi
+
+      - name: Dump and encrypt
+        env:
+          DB: ${{ secrets.BACKUP_DATABASE_URL }}
+          PASS: ${{ secrets.BACKUP_PASSPHRASE }}
+          PG_IMAGE: postgres:17   # версия должна быть не ниже версии Postgres в Neon
+        run: |
+          set -euo pipefail
+          name="hotel-$(date -u +%Y-%m-%d).dump"
+          docker run --rm -e DB="$DB" "$PG_IMAGE" \
+            sh -c 'pg_dump --format=custom --no-owner --no-privileges "$DB"' > "$name"
+          test -s "$name"
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$PASS" \
+            --symmetric --cipher-algo AES256 --output "$name.gpg" "$name"
+          rm "$name"
+          echo "FILE=$name.gpg" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.FILE }}
+          path: ${{ env.FILE }}
+          retention-days: 30

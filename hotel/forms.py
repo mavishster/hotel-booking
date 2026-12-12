@@ -145,6 +145,7 @@ class BookingForm(forms.ModelForm):
                 "room": str(plan.room_id or ""),
                 "mode": plan.booking_mode,
                 "breakfast": plan.includes_breakfast,
+                "default": plan.is_default,
             }
             for plan in plans
         }
@@ -194,6 +195,11 @@ class BookingForm(forms.ModelForm):
                 if choice[0] != Booking.BookingMode.BED
             ]
         self.has_beds = bool(self.bed_rooms)
+        real_modes = [value for value, _label in self.fields["booking_mode"].choices if value]
+        self.single_booking_mode = len(real_modes) == 1
+        if self.single_booking_mode:
+            self.fields["booking_mode"].initial = real_modes[0]
+            self.fields["booking_mode"].widget = forms.HiddenInput()
 
         # Источники бронирования — из справочника в администрировании.
         current_source = self.instance.booking_source if self.instance.pk else None
@@ -257,8 +263,11 @@ class BookingForm(forms.ModelForm):
             booking.total_price = calculated_total
             booking.price_overridden = False
 
-    def save_prepayment(self, booking):
+    def save_prepayment(self, booking, user=None):
         """Создаёт, обновляет или удаляет предоплату по данным формы."""
+        from .audit import log_action, payment_text
+        from .models import AuditLog
+
         amount = self.cleaned_data.get("prepayment_amount")
         method = self.cleaned_data.get("prepayment_method") or Payment.Method.CASH
         prepayment = booking.payments.filter(
@@ -268,19 +277,26 @@ class BookingForm(forms.ModelForm):
         if amount:
             if prepayment:
                 if prepayment.amount != amount or prepayment.method != method:
+                    before = payment_text(prepayment)
                     prepayment.amount = amount
                     prepayment.method = method
                     prepayment.save(update_fields=["amount", "method"])
+                    log_action(user, AuditLog.Action.PAYMENT_CHANGED, booking,
+                               f"{before} → {payment_text(prepayment)}")
             else:
-                Payment.objects.create(
+                created = Payment.objects.create(
                     booking=booking,
                     amount=amount,
                     method=method,
                     is_prepayment=True,
                     comment="Предоплата",
+                    created_by=user if user and user.is_authenticated else None,
                 )
+                log_action(user, AuditLog.Action.PAYMENT_ADDED, booking, payment_text(created))
         elif prepayment:
+            text = payment_text(prepayment)
             prepayment.delete()
+            log_action(user, AuditLog.Action.PAYMENT_DELETED, booking, text)
 
     def clean_lunch_amount(self):
         value = self.cleaned_data.get("lunch_amount") or 0
@@ -317,9 +333,11 @@ class BookingForm(forms.ModelForm):
             if not fits:
                 self.add_error("rate_plan", _("This rate does not apply to the selected room."))
             return
-        if len(applicable) == 1:
-            cleaned_data["rate_plan"] = applicable[0]
-            self.instance.rate_plan = applicable[0]
+        defaults = [plan for plan in applicable if plan.is_default]
+        if len(applicable) == 1 or defaults:
+            chosen = applicable[0] if len(applicable) == 1 else defaults[0]
+            cleaned_data["rate_plan"] = chosen
+            self.instance.rate_plan = chosen
         elif len(applicable) > 1:
             self.add_error("rate_plan", _("Select a rate."))
 

@@ -923,5 +923,18 @@ msgstr ""
 msgid "Total with meals and transfer"
 msgstr "Итого с питанием и трансфером"
 
+msgid "Recorded by"
+msgstr "Внёс"
+
+msgid "Too many attempts"
+msgstr "Слишком много попыток"
+
+msgid ""
+"Sign-in is temporarily blocked after several wrong passwords. Try again in "
+"an hour or ask the administrator to unlock it."
+msgstr ""
+"Вход временно заблокирован после нескольких неверных паролей. Попробуйте "
+"через час или попросите администратора разблокировать."
+
 #~ msgid "Entire glamping unit"
 #~ msgstr "Комната целиком"

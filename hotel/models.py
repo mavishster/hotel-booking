@@ -149,6 +149,11 @@ class RatePlan(models.Model):
     )
 
     description = models.TextField(blank=True)
+    is_default = models.BooleanField(
+        "По умолчанию",
+        default=False,
+        help_text="Подставляется в бронь сразу после выбора номера. Один на тип домика.",
+    )
     includes_breakfast = models.BooleanField(
         "Завтрак включён",
         default=True,
@@ -156,6 +161,17 @@ class RatePlan(models.Model):
     )
     is_active = models.BooleanField(default=True)
 
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        if self.is_default:
+            # Тариф по умолчанию — только один на тип домика (или на номер).
+            RatePlan.objects.filter(
+                booking_mode=self.booking_mode,
+                room_type_id=self.room_type_id,
+                room_id=self.room_id,
+                is_default=True,
+            ).exclude(pk=self.pk).update(is_default=False)
 
     def clean(self):
         from django.core.exceptions import ValidationError
@@ -593,6 +609,14 @@ class Payment(models.Model):
     )
     comment = models.TextField(blank=True)
     is_prepayment = models.BooleanField(default=False)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name="Внёс",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -603,3 +627,46 @@ class Payment(models.Model):
             f"{self.get_transaction_type_display()} "
             f"{self.amount} — {self.booking}"
         )
+
+
+class AuditLog(models.Model):
+    """Журнал действий с бронями и деньгами. Записи только добавляются."""
+
+    class Action(models.TextChoices):
+        BOOKING_CREATED = "BOOKING_CREATED", "Бронь создана"
+        BOOKING_UPDATED = "BOOKING_UPDATED", "Бронь изменена"
+        BOOKING_STATUS = "BOOKING_STATUS", "Статус изменён"
+        BOOKING_DELETED = "BOOKING_DELETED", "Бронь удалена"
+        PAYMENT_ADDED = "PAYMENT_ADDED", "Оплата добавлена"
+        PAYMENT_CHANGED = "PAYMENT_CHANGED", "Оплата изменена"
+        PAYMENT_DELETED = "PAYMENT_DELETED", "Оплата удалена"
+
+    created_at = models.DateTimeField("Когда", auto_now_add=True, db_index=True)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name="Пользователь",
+    )
+    username = models.CharField("Логин", max_length=150, blank=True)
+    action = models.CharField("Действие", max_length=20, choices=Action.choices, db_index=True)
+    booking = models.ForeignKey(
+        Booking,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="audit_entries",
+        verbose_name="Бронь",
+    )
+    booking_label = models.CharField("Бронь (текстом)", max_length=255, blank=True)
+    details = models.TextField("Подробности", blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "Запись журнала"
+        verbose_name_plural = "Журнал действий"
+
+    def __str__(self):
+        return f"{self.created_at:%d.%m.%Y %H:%M} {self.username}: {self.get_action_display()}"

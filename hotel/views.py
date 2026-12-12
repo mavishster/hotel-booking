@@ -11,7 +11,8 @@ from django.urls import reverse_lazy
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
-from .models import Bed, Booking, Payment, RatePlan, Room
+from .audit import log_action, payment_text
+from .models import AuditLog, Bed, Booking, Payment, RatePlan, Room
 from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect, render
 from django.core.exceptions import ValidationError
@@ -424,7 +425,9 @@ def booking_create(request):
                 booking.created_by = request.user
                 try:
                     save_booking_safely(booking, form.cleaned_data["beds"])
-                    form.save_prepayment(booking)
+                    log_action(request.user, AuditLog.Action.BOOKING_CREATED, booking,
+                               f"итог {booking.total_price} KGS")
+                    form.save_prepayment(booking, request.user)
                 except ValidationError as error:
                     for field, errors in getattr(error, "message_dict", {}).items():
                         for message in errors:
@@ -484,7 +487,12 @@ def booking_change_status(request, booking_id):
                 booking.refresh_from_db()
                 if booking.status != locked_booking.status:
                     booking = locked_booking
+                old_status = booking.get_status_display()
                 booking.transition_to(new_status, reason=reason)
+                details = f"{old_status} → {booking.get_status_display()}"
+                if reason:
+                    details += f"; причина: {reason}"
+                log_action(request.user, AuditLog.Action.BOOKING_STATUS, booking, details)
         except ValidationError as error:
             for message in error.messages:
                 messages.error(request, message)
@@ -498,6 +506,7 @@ def booking_change_status(request, booking_id):
 @login_required
 def booking_edit(request, booking_id):
     booking = get_object_or_404(Booking.objects.prefetch_related("beds"), pk=booking_id)
+    old_total = booking.total_price
     if request.method == "POST":
         form = BookingForm(request.POST, instance=booking)
         if form.is_valid():
@@ -512,7 +521,11 @@ def booking_edit(request, booking_id):
             else:
                 try:
                     save_booking_safely(updated_booking, form.cleaned_data["beds"])
-                    form.save_prepayment(updated_booking)
+                    changed = ", ".join(form.changed_data) or "без изменений полей"
+                    if old_total != updated_booking.total_price:
+                        changed += f"; итог {old_total} → {updated_booking.total_price} KGS"
+                    log_action(request.user, AuditLog.Action.BOOKING_UPDATED, updated_booking, changed)
+                    form.save_prepayment(updated_booking, request.user)
                 except ValidationError as error:
                     for field, errors in getattr(error, "message_dict", {}).items():
                         for message in errors:
@@ -619,13 +632,15 @@ def booking_add_payment(request, booking_id):
     if transaction_type not in Payment.TransactionType.values:
         transaction_type = Payment.TransactionType.PAYMENT
 
-    Payment.objects.create(
+    payment = Payment.objects.create(
         booking=booking,
         amount=amount,
         method=method,
         transaction_type=transaction_type,
         comment=request.POST.get("comment", "").strip()[:500],
+        created_by=request.user,
     )
+    log_action(request.user, AuditLog.Action.PAYMENT_ADDED, booking, payment_text(payment))
     messages.success(request, _("Payment recorded."))
     return redirect("booking_detail", booking_id=booking.pk)
 
@@ -640,6 +655,12 @@ def booking_delete(request, booking_id):
     if request.method == "POST":
         guest = booking.guest_name or _("guest")
         with transaction.atomic():
+            payments = [payment_text(p) for p in booking.payments.all()]
+            details = f"итог {booking.total_price} KGS"
+            if payments:
+                details += "; удалены оплаты: " + "; ".join(payments)
+            log_action(request.user, AuditLog.Action.BOOKING_DELETED, booking, details,
+                       keep_booking_link=False)
             booking.payments.all().delete()
             booking.delete()
         messages.success(request, _("Booking for %(guest)s deleted.") % {"guest": guest})
@@ -654,8 +675,9 @@ def booking_delete(request, booking_id):
 @permission_required("hotel.delete_payment", raise_exception=True)
 @require_POST
 def payment_delete(request, payment_id):
-    payment = get_object_or_404(Payment, pk=payment_id)
+    payment = get_object_or_404(Payment.objects.select_related("booking__room"), pk=payment_id)
     booking_id = payment.booking_id
+    log_action(request.user, AuditLog.Action.PAYMENT_DELETED, payment.booking, payment_text(payment))
     payment.delete()
     messages.success(request, _("Payment deleted."))
     return redirect("booking_detail", booking_id=booking_id)
