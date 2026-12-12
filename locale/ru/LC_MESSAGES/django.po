@@ -1272,5 +1272,149 @@ msgstr[0] "%(counter)s операция"
 msgstr[1] "%(counter)s операции"
 msgstr[2] "%(counter)s операций"
 
+msgid "Same or next day"
+msgstr "В тот же или на следующий день"
+
+msgid "2–7 days"
+msgstr "2–7 дней"
+
+msgid "8–30 days"
+msgstr "8–30 дней"
+
+msgid "More than 30 days"
+msgstr "Больше 30 дней"
+
+msgid "Accommodation"
+msgstr "Проживание"
+
+msgid "Number of bookings and their amount (without cancelled)"
+msgstr "Количество броней и их сумма (без отменённых)"
+
+msgid "Average night price"
+msgstr "Средняя цена ночи"
+
+msgid "Accommodation ÷ %(nights)s nights sold"
+msgstr "Проживание ÷ %(nights)s проданных ночей"
+
+msgid "Average check"
+msgstr "Средний чек"
+
+msgid "Per booking, with meals and transfer"
+msgstr "На одну бронь, с питанием и трансфером"
+
+msgid "Average stay"
+msgstr "Средняя длительность"
+
+msgid "nights per booking"
+msgstr "ночей на бронь"
+
+msgid "Guests per booking"
+msgstr "Гостей на бронь"
+
+msgid "adults and children"
+msgstr "взрослые и дети"
+
+msgid "Manual discounts"
+msgstr "Скидки вручную"
+
+msgid "Revenue by item"
+msgstr "Выручка по статьям"
+
+msgid "Confirmed bookings with check-in in the selected period"
+msgstr "Подтверждённые брони с заездом в выбранном периоде"
+
+msgid "Occupancy by weekday"
+msgstr "Загрузка по дням недели"
+
+msgid "Helps decide when to give discounts and when to raise prices"
+msgstr "Подсказывает, когда давать скидки, а когда поднимать цены"
+
+msgid "Cancellations"
+msgstr "Отмены"
+
+msgid "Cancelled and no-show bookings with check-in in the period"
+msgstr "Отменённые брони и незаезды с заездом в периоде"
+
+msgid "Cancelled and no-shows"
+msgstr "Отмены и незаезды"
+
+msgid "of them no-shows"
+msgstr "из них незаездов"
+
+msgid "Lost amount"
+msgstr "Потерянная сумма"
+
+msgid "How far ahead guests book"
+msgstr "За сколько дней бронируют"
+
+msgid "Days between creating a booking and check-in"
+msgstr "Дней между созданием брони и заездом"
+
+msgid "~%(days)s d. on average"
+msgstr "в среднем ~%(days)s дн."
+
+msgid "Monday"
+msgstr "Понедельник"
+
+msgid "Tuesday"
+msgstr "Вторник"
+
+msgid "Wednesday"
+msgstr "Среда"
+
+msgid "Thursday"
+msgstr "Четверг"
+
+msgid "Friday"
+msgstr "Пятница"
+
+msgid "Saturday"
+msgstr "Суббота"
+
+msgid "Sunday"
+msgstr "Воскресенье"
+
+msgid "%(counter)s booking below the rate price"
+msgid_plural "%(counter)s bookings below the rate price"
+msgstr[0] "%(counter)s бронь дешевле тарифа"
+msgstr[1] "%(counter)s брони дешевле тарифа"
+msgstr[2] "%(counter)s броней дешевле тарифа"
+
+msgid "Nights"
+msgstr "Ночей"
+
+msgid "Children"
+msgstr "Дети"
+
+msgid "Children ages"
+msgstr "Возраст детей"
+
+msgid "Source"
+msgstr "Источник"
+
+msgid "Created"
+msgstr "Создана"
+
+msgid "yes"
+msgstr "да"
+
+msgid "Summary"
+msgstr "Сводка"
+
+msgid "Period"
+msgstr "Период"
+
+msgid "Confirmed bookings"
+msgstr "Подтверждённые брони"
+
+msgid "Nights sold"
+msgstr "Продано ночей"
+
+msgid "Payments received (minus refunds)"
+msgstr "Получено оплат (минус возвраты)"
+
+msgid "Excel"
+msgstr "Excel"
+
 #~ msgid "Entire glamping unit"
 #~ msgstr "Комната целиком"

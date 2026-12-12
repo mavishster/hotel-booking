@@ -95,6 +95,7 @@
             color: var(--text);
             font: inherit;
         }
+        .excel-button { display: inline-flex; align-items: center; background: #0e9f6e !important; text-decoration: none; }
         .filter-button {
             border: 0;
             background: var(--primary);
@@ -126,6 +127,7 @@
         .panel { padding: 22px; }
         .panel-heading { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
         .panel-heading p { margin: 5px 0 0; color: var(--muted); font-size: 12px; }
+        .panel-heading > strong { white-space: nowrap; }
         .chart-scroll { overflow-x: auto; }
         .daily-chart {
             display: grid;
@@ -166,10 +168,16 @@
         .fill { height: 100%; min-width: 0; border-radius: inherit; background: var(--green); }
         .mix-row .fill { background: #7a5af8; }
         .empty { color: var(--muted); font-size: 13px; }
+        .metrics { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+        .card.small .card-value { font-size: 22px; }
+        .mix-row.weekend .fill { background: #f79009; }
+        .lost { color: #b42318; }
+        .lost-fill { background: #f04438 !important; }
         .lower-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 18px; }
         @media (max-width: 1100px) {
             .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
             .report-grid { grid-template-columns: 1fr; }
+            .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         }
         @media (max-width: 700px) {
             .sidebar { position: static; width: auto; padding: 16px; }
@@ -186,7 +194,7 @@
             .user-name { display: none; }
         }
         @media (max-width: 400px) {
-            .stats { grid-template-columns: 1fr; }
+            .stats, .metrics { grid-template-columns: 1fr; }
         }
     </style>
     <link rel="stylesheet" href="{% static 'hotel/css/language_switcher.css' %}">
@@ -225,6 +233,7 @@
                     <label>{% trans "From" %}<input type="date" name="start_date" value="{{ start_date|date:'Y-m-d' }}" required></label>
                     <label>{% trans "To" %}<input type="date" name="end_date" value="{{ end_date|date:'Y-m-d' }}" required></label>
                     <button class="filter-button" type="submit">{% trans "Apply dates" %}</button>
+                    <a class="filter-button excel-button" href="{% url 'export_excel' %}?start_date={{ start_date|date:'Y-m-d' }}&end_date={{ end_date|date:'Y-m-d' }}">⬇ {% trans "Excel" %}</a>
                 </form>
             </div>
             <p class="card-note">{% trans "Choose a date range of up to 90 days." %}</p>
@@ -249,6 +258,34 @@
                     <p class="card-label">{% trans "Inventory occupancy" %}</p>
                     <p class="card-value">{{ occupancy_percent }}%</p>
                     <p class="card-note">{% blocktrans with occupied=occupied_unit_nights available=total_unit_nights %}{{ occupied }} of {{ available }} inventory unit-nights occupied{% endblocktrans %}</p>
+                </article>
+            </section>
+
+            <section class="metrics">
+                <article class="card small">
+                    <p class="card-label">{% trans "Average night price" %}</p>
+                    <p class="card-value">{{ metrics.adr|floatformat:"-2g" }} KGS</p>
+                    <p class="card-note">{% blocktrans with nights=metrics.nights_sold %}Accommodation ÷ {{ nights }} nights sold{% endblocktrans %}</p>
+                </article>
+                <article class="card small">
+                    <p class="card-label">{% trans "Average check" %}</p>
+                    <p class="card-value">{{ metrics.average_check|floatformat:"-2g" }} KGS</p>
+                    <p class="card-note">{% trans "Per booking, with meals and transfer" %}</p>
+                </article>
+                <article class="card small">
+                    <p class="card-label">{% trans "Average stay" %}</p>
+                    <p class="card-value">{{ metrics.average_nights }}</p>
+                    <p class="card-note">{% trans "nights per booking" %}</p>
+                </article>
+                <article class="card small">
+                    <p class="card-label">{% trans "Guests per booking" %}</p>
+                    <p class="card-value">{{ metrics.average_guests }}</p>
+                    <p class="card-note">{% trans "adults and children" %}</p>
+                </article>
+                <article class="card small">
+                    <p class="card-label">{% trans "Manual discounts" %}</p>
+                    <p class="card-value">{{ metrics.discounts|floatformat:"-2g" }} KGS</p>
+                    <p class="card-note">{% blocktrans count counter=metrics.discounted %}{{ counter }} booking below the rate price{% plural %}{{ counter }} bookings below the rate price{% endblocktrans %}</p>
                 </article>
             </section>
 
@@ -312,12 +349,12 @@
                     {% else %}<p class="empty">{% trans "No bookings in this period." %}</p>{% endif %}
                 </article>
                 <article class="panel">
-                    <div class="panel-heading"><div><h2>{% trans "Bookings by source" %}</h2><p>{% trans "Channels bringing guests to your hotel" %}</p></div></div>
+                    <div class="panel-heading"><div><h2>{% trans "Bookings by source" %}</h2><p>{% trans "Number of bookings and their amount (without cancelled)" %}</p></div></div>
                     {% if booking_sources %}
                     <div class="mix-list">
                         {% for item in booking_sources %}
                         <div class="mix-row">
-                            <div class="row-heading"><span>{{ item.label }}</span><strong>{{ item.count }}</strong></div>
+                            <div class="row-heading"><span>{{ item.label }}</span><strong>{{ item.count }} · {{ item.amount|floatformat:"-2g" }} KGS</strong></div>
                             <div class="track"><div class="fill" style="width:{{ item.width|stringformat:"s" }}%"></div></div>
                         </div>
                         {% endfor %}
@@ -330,7 +367,7 @@
                     <div class="mix-list">
                         {% for item in booking_plans %}
                         <div class="mix-row">
-                            <div class="row-heading"><span>{{ item.label }}</span><strong>{{ item.count }}</strong></div>
+                            <div class="row-heading"><span>{{ item.label }}</span><strong>{{ item.count }} · {{ item.amount|floatformat:"-2g" }} KGS</strong></div>
                             <div class="track"><div class="fill" style="width:{{ item.width|stringformat:"s" }}%"></div></div>
                         </div>
                         {% endfor %}
@@ -345,6 +382,55 @@
                         <div class="mix-row"><div class="row-heading"><span>{% trans "Dinners" %}: {{ meals.dinners }}</span><strong>{{ meals.dinner_amount|floatformat:"-2g" }} KGS</strong></div></div>
                         <div class="mix-row"><div class="row-heading"><span><b>{% trans "Total for lunches and dinners" %}</b></span><strong>{{ meals.amount|floatformat:"-2g" }} KGS</strong></div></div>
                         <div class="mix-row"><div class="row-heading"><span>{% trans "Transfers" %}: {{ meals.transfers }}</span><strong>{{ meals.transfer_amount|floatformat:"-2g" }} KGS</strong></div></div>
+                    </div>
+                </article>
+            </section>
+            <section class="lower-grid">
+                <article class="panel">
+                    <div class="panel-heading"><div><h2>{% trans "Revenue by item" %}</h2><p>{% trans "Confirmed bookings with check-in in the selected period" %}</p></div><strong>{{ categories_total|floatformat:"-2g" }} KGS</strong></div>
+                    <div class="mix-list">
+                        {% for item in categories %}
+                        <div class="mix-row">
+                            <div class="row-heading"><span>{{ item.label }} · {{ item.percent }}%</span><strong>{{ item.amount|floatformat:"-2g" }} KGS</strong></div>
+                            <div class="track"><div class="fill" style="width:{{ item.width|stringformat:"s" }}%"></div></div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </article>
+                <article class="panel">
+                    <div class="panel-heading"><div><h2>{% trans "Occupancy by weekday" %}</h2><p>{% trans "Helps decide when to give discounts and when to raise prices" %}</p></div></div>
+                    <div class="mix-list">
+                        {% for item in weekday_rows %}
+                        <div class="mix-row{% if item.weekend %} weekend{% endif %}">
+                            <div class="row-heading"><span>{{ item.label }}</span><strong>{{ item.percent }}%</strong></div>
+                            <div class="track"><div class="fill" style="width:{{ item.percent|stringformat:"s" }}%"></div></div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </article>
+                <article class="panel">
+                    <div class="panel-heading"><div><h2>{% trans "Cancellations" %}</h2><p>{% trans "Cancelled and no-show bookings with check-in in the period" %}</p></div></div>
+                    <div class="mix-list">
+                        <div class="mix-row"><div class="row-heading"><span>{% trans "Cancelled and no-shows" %}</span><strong>{{ cancellations.count }} · {{ cancellations.rate }}%</strong></div></div>
+                        <div class="mix-row"><div class="row-heading"><span>{% trans "of them no-shows" %}</span><strong>{{ cancellations.no_show }}</strong></div></div>
+                        <div class="mix-row"><div class="row-heading"><span>{% trans "Lost amount" %}</span><strong class="lost">{{ cancellations.amount|floatformat:"-2g" }} KGS</strong></div></div>
+                        {% for item in cancellations.by_source %}
+                        <div class="mix-row">
+                            <div class="row-heading"><span>{{ item.label }}</span><strong>{{ item.count }} · {{ item.amount|floatformat:"-2g" }} KGS</strong></div>
+                            <div class="track"><div class="fill lost-fill" style="width:{{ item.width|stringformat:"s" }}%"></div></div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </article>
+                <article class="panel">
+                    <div class="panel-heading"><div><h2>{% trans "How far ahead guests book" %}</h2><p>{% trans "Days between creating a booking and check-in" %}</p></div><strong>{% blocktrans with days=lead_time.average %}~{{ days }} d. on average{% endblocktrans %}</strong></div>
+                    <div class="mix-list">
+                        {% for item in lead_time.buckets %}
+                        <div class="mix-row">
+                            <div class="row-heading"><span>{{ item.label }}</span><strong>{{ item.count }} · {{ item.percent }}%</strong></div>
+                            <div class="track"><div class="fill" style="width:{{ item.width|stringformat:"s" }}%"></div></div>
+                        </div>
+                        {% endfor %}
                     </div>
                 </article>
             </section>

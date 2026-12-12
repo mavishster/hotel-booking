@@ -1557,3 +1557,75 @@ class MoneyPageTests(TestCase):
         self.assertEqual(ctx["cash_box"]["net"], Decimal("4000"))
         self.assertEqual(ctx["by_user"][0]["net"], Decimal("7000"))
         self.assertContains(response, "Должно быть в кассе")
+
+
+class ExtraReportsTests(TestCase):
+    def setUp(self):
+        user = get_user_model().objects.create_user("rx", password="pass-12345")
+        self.client.force_login(user)
+        room_type = RoomType.objects.create(name="Barnhouse", capacity=4)
+        self.room = Room.objects.create(room_type=room_type, number="B1")
+
+    def book(self, start, end, total, **extra):
+        data = dict(room=self.room, booking_mode="ROOM", check_in=start, check_out=end,
+                    adults_count=2, total_price=Decimal(total), booking_source="Instagram",
+                    status=Booking.Status.CONFIRMED, cancellation_reason="x")
+        data.update(extra)
+        return Booking.objects.create(**data)
+
+    def test_items_metrics_weekdays_cancellations(self):
+        # 2 ночи (пн-вт), 10000 = 7000 проживание + 1000 обеды + 500 ужины + 1500 трансфер
+        self.book(date(2026, 12, 7), date(2026, 12, 9), "10000", lunch_amount=Decimal("1000"),
+                  dinner_amount=Decimal("500"), has_transfer=True, transfer_amount=Decimal("1500"),
+                  price_overridden=True, calculated_price=Decimal("8000"))
+        self.book(date(2026, 12, 12), date(2026, 12, 13), "3000", booking_source="Booking")  # суббота
+        self.book(date(2026, 12, 20), date(2026, 12, 22), "6000", status=Booking.Status.CANCELLED)
+        response = self.client.get(reverse("reports"), {"start_date": "2026-12-01", "end_date": "2026-12-31"})
+        ctx = response.context
+        amounts = {c["label"]: c["amount"] for c in ctx["categories"]}
+        self.assertEqual(amounts["Проживание"], Decimal("10000"))
+        self.assertEqual(amounts["Трансфер"], Decimal("1500"))
+        self.assertEqual(ctx["categories_total"], Decimal("13000"))
+        self.assertEqual(ctx["metrics"]["nights_sold"], 3)
+        self.assertEqual(ctx["metrics"]["adr"], Decimal("3333"))
+        self.assertEqual(ctx["metrics"]["discounts"], Decimal("1000"))
+        weekdays = {w["label"]: w for w in ctx["weekday_rows"]}
+        self.assertEqual(weekdays["Понедельник"]["occupied"], 1)
+        self.assertEqual(weekdays["Суббота"]["occupied"], 1)
+        self.assertEqual(weekdays["Среда"]["occupied"], 0)
+        self.assertEqual(ctx["cancellations"]["count"], 1)
+        self.assertEqual(ctx["cancellations"]["amount"], Decimal("6000"))
+        sources = {s["label"]: s["amount"] for s in ctx["booking_sources"]}
+        self.assertEqual(sources["Instagram"], Decimal("10000"))
+        self.assertEqual(sources["Booking"], Decimal("3000"))
+        self.assertContains(response, "Средняя цена ночи")
+
+
+class ExcelExportTests(TestCase):
+    def test_export_has_sheets_and_rows(self):
+        from io import BytesIO
+        from openpyxl import load_workbook
+        user = get_user_model().objects.create_user("xl", password="pass-12345")
+        self.client.force_login(user)
+        room_type = RoomType.objects.create(name="Barnhouse", capacity=4)
+        room = Room.objects.create(room_type=room_type, number="B1")
+        booking = Booking.objects.create(
+            room=room, booking_mode="ROOM", check_in=date(2026, 12, 5), check_out=date(2026, 12, 7),
+            adults_count=2, total_price=Decimal("7000"), guest_name="Айгуль",
+            status=Booking.Status.CONFIRMED, has_transfer=True, transfer_amount=Decimal("1000"),
+        )
+        Payment.objects.create(booking=booking, amount=Decimal("2000"), method="CASH", created_by=user)
+        response = self.client.get(reverse("export_excel"), {"start_date": "2026-12-01", "end_date": "2026-12-31"})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("report_2026-12-01_2026-12-31.xlsx", response["Content-Disposition"])
+        book = load_workbook(BytesIO(response.content))
+        self.assertEqual(book.sheetnames, ["Сводка", "Бронирования", "Платежи"])
+        rows = list(book["Бронирования"].iter_rows(values_only=True))
+        self.assertEqual(rows[1][1], "Айгуль")
+        self.assertEqual(rows[1][13], 6000)   # проживание
+        self.assertEqual(rows[1][19], 5000)   # остаток
+        self.assertEqual(book["Сводка"]["B1"].value, "01.12.2026 — 31.12.2026")
+
+    def test_requires_login(self):
+        response = self.client.get(reverse("export_excel"))
+        self.assertEqual(response.status_code, 302)

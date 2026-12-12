@@ -19,6 +19,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.core.exceptions import ValidationError
 
 from .forms import BookingForm
+from .report_extras import extra_reports
 
 import json
 
@@ -399,6 +400,15 @@ def reports(request):
     meals = {key: value or 0 for key, value in meals.items()}
     meals["amount"] = meals["lunch_amount"] + meals["dinner_amount"]
 
+    extras = extra_reports(
+        report_bookings, revenue_bookings, days,
+        occupied_units_by_room, inventory_units_by_room,
+    )
+    for item in booking_sources:
+        item["amount"] = extras["source_money"].get(item["label"], Decimal("0"))
+    for item, row in zip(booking_plans, plan_counts):
+        item["amount"] = extras["plan_money"].get(row["rate_plan__name"], Decimal("0"))
+
     max_mix_count = max(
         [item["count"] for item in booking_statuses + booking_sources + booking_plans],
         default=0,
@@ -423,6 +433,7 @@ def reports(request):
         "booking_sources": booking_sources,
         "booking_plans": booking_plans,
         "meals": meals,
+        **extras,
     })
 
 

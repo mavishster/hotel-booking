@@ -3,6 +3,7 @@ from django.contrib import admin
 from django.urls import include, path
 from django.views.generic import RedirectView
 
+from hotel.export import export_excel
 from hotel.views_ops import booking_calendar, day_sheet, money_page
 from hotel.views import (
     StaffLoginView,
@@ -28,6 +29,7 @@ urlpatterns = [
     path("dashboard/", dashboard, name="dashboard"),
     path("bookings/", booking_list, name="booking_list"),
     path("reports/", reports, name="reports"),
+    path("reports/excel/", export_excel, name="export_excel"),
     path("calendar/", booking_calendar, name="calendar"),
     path("day/", day_sheet, name="day_sheet"),
     path("money/", money_page, name="money"),
