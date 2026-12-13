@@ -144,4 +144,5 @@ def whatsapp_number(booking):
 
 
 def whatsapp_link(number, text):
-    return f"https://wa.me/{number}?text={quote(text)}"
+    # api.whatsapp.com, а не wa.me: через wa.me эмодзи в WhatsApp Desktop превращаются в «?»
+    return f"https://api.whatsapp.com/send?phone={number}&text={quote(text)}"

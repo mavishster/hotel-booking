@@ -60,9 +60,11 @@
             <span class="wa-note">{% trans "No valid phone number in the booking — copy the text and send it manually." %}</span>
             {% endif %}
             <button type="button" class="button secondary" id="wa-copy">{% trans "Copy text" %}</button>
+            {% if wa_qr_url %}<button type="button" class="button secondary" id="wa-qr-copy" data-src="{{ wa_qr_url }}">{% trans "Copy QR code" %}</button>{% endif %}
             {% if user.is_staff %}<a class="wa-settings" href="{% url 'admin:hotel_hotelsettings_changelist' %}">{% trans "Payment details, maps and rules" %}</a>{% endif %}
         </div>
         <p class="wa-note">{% trans "You can edit the text before sending. WhatsApp opens the chat with this guest; press Send there." %}</p>
+        {% if wa_qr_url %}<p class="wa-note" id="wa-qr-note" hidden>{% trans "QR code copied — paste it into the chat with Ctrl+V (⌘V on Mac) and send it as a picture." %}</p>{% endif %}
     </section>
     {{ wa_messages|json_script:"wa-data" }}
     <script>
@@ -78,7 +80,8 @@
                 b.classList.toggle("active", b.dataset[attr] === value));
         }
         function link() {
-            if (send) send.href = "https://wa.me/" + number + "?text=" + encodeURIComponent(text.value);
+            // api.whatsapp.com, а не wa.me: через wa.me эмодзи в WhatsApp Desktop превращаются в «?»
+            if (send) send.href = "https://api.whatsapp.com/send?phone=" + number + "&text=" + encodeURIComponent(text.value);
         }
         function show() {
             const texts = data[kind].texts;
@@ -99,6 +102,25 @@
             const done = () => { const btn = document.getElementById("wa-copy"); const old = btn.textContent; btn.textContent = "✓"; setTimeout(() => btn.textContent = old, 1200); };
             if (navigator.clipboard) navigator.clipboard.writeText(text.value).then(done);
             else { text.select(); document.execCommand("copy"); done(); }
+        });
+        const qrButton = document.getElementById("wa-qr-copy");
+        if (qrButton) qrButton.addEventListener("click", async () => {
+            try {
+                const blob = await fetch(qrButton.dataset.src).then(r => r.blob());
+                let png = blob;
+                if (blob.type !== "image/png") {  // буфер обмена надёжно принимает только PNG
+                    const img = await createImageBitmap(blob);
+                    const canvas = document.createElement("canvas");
+                    canvas.width = img.width; canvas.height = img.height;
+                    canvas.getContext("2d").drawImage(img, 0, 0);
+                    png = await new Promise(res => canvas.toBlob(res, "image/png"));
+                }
+                await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
+                document.getElementById("wa-qr-note").hidden = false;
+                qrButton.textContent = "✓";
+            } catch (e) {
+                window.open(qrButton.dataset.src, "_blank");
+            }
         });
         show();
     })();

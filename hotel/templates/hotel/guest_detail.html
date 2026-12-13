@@ -74,7 +74,7 @@
         <h2>{% trans "Contacts and notes" %}</h2>
         <div class="phone-line">
             <a class="button" href="tel:{{ guest.phone }}">📞 {% trans "Call" %}</a>
-            <a class="button wa" href="https://wa.me/{{ guest.phone|slice:'1:' }}" target="_blank" rel="noopener">WhatsApp</a>
+            <a class="button wa" href="https://api.whatsapp.com/send?phone={{ guest.phone|slice:'1:' }}" target="_blank" rel="noopener">WhatsApp</a>
         </div>
         <form method="post" action="{% url 'guest_update' guest.pk %}">
             {% csrf_token %}

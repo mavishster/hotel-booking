@@ -1786,4 +1786,7 @@ class WhatsAppMessageTests(TestCase):
         self.assertEqual(image.content, png)
         self.assertEqual(public.get(reverse("payment_qr", args=["wrong"])).status_code, 404)
         text = booking_messages(self.booking)["PAYMENT"]["texts"]["ru"]
-        self.assertIn(reverse("payment_qr", args=[self.settings.qr_token]), text)
+        self.assertNotIn("/pay/qr/", text)  # QR отправляется картинкой, не ссылкой
+        page = self.client.get(reverse("booking_detail", args=[self.booking.pk]))
+        self.assertContains(page, "Скопировать QR-код")
+        self.assertContains(page, "api.whatsapp.com/send?phone=")

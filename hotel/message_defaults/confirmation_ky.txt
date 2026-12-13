@@ -14,7 +14,6 @@
 📱 {payment_phone}
 👤 Алуучу: {payment_recipient}
 🔗 Шилтеме аркылуу төлөө: {payment_link}
-🔳 Төлөм үчүн QR-код: {qr_link}
 
 🕑 Кирүү {checkin_time} баштап, чыгуу {checkout_time} чейин.
 📍 2ГИС: {map_2gis}

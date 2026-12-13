@@ -14,7 +14,6 @@
 📱 {payment_phone}
 👤 Получатель: {payment_recipient}
 🔗 Оплата по ссылке: {payment_link}
-🔳 QR-код для оплаты: {qr_link}
 
 🕑 Заезд с {checkin_time}, выезд до {checkout_time}.
 📍 2ГИС: {map_2gis}

@@ -1545,5 +1545,15 @@ msgstr "Реквизиты для предоплаты"
 msgid "Reminder before arrival"
 msgstr "Напоминание о заезде"
 
+msgid "Copy QR code"
+msgstr "Скопировать QR-код"
+
+msgid ""
+"QR code copied — paste it into the chat with Ctrl+V (⌘V on Mac) and send it "
+"as a picture."
+msgstr ""
+"QR-код скопирован — вставьте его в чат (Ctrl+V, на Mac ⌘V) и отправьте "
+"картинкой."
+
 #~ msgid "Entire glamping unit"
 #~ msgstr "Комната целиком"

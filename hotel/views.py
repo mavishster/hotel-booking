@@ -13,14 +13,14 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 
 from .audit import log_action, payment_text
-from .models import AuditLog, Bed, Booking, Payment, RatePlan, Room
+from .models import AuditLog, Bed, Booking, HotelSettings, Payment, RatePlan, Room
 from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect, render
 from django.core.exceptions import ValidationError
 
 from .forms import BookingForm
 from .report_extras import extra_reports
-from .messaging import booking_messages, whatsapp_number
+from .messaging import booking_messages, qr_url, whatsapp_number
 
 import json
 
@@ -523,6 +523,7 @@ def booking_detail(request, booking_id):
         "status_choices": Booking.Status.choices,
         "wa_messages": booking_messages(booking, request),
         "wa_number": whatsapp_number(booking),
+        "wa_qr_url": qr_url(HotelSettings.load(), request),
     })
 
 
