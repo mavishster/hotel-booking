@@ -354,6 +354,7 @@ class HotelSettingsAdmin(admin.ModelAdmin):
         ("Глэмпинг", {"fields": ("hotel_name", "hotel_phone", "checkin_time", "checkout_time")}),
         ("Оплата", {"fields": ("payment_phone", "payment_recipient", "payment_link", "qr_preview", "qr_upload", "qr_remove")}),
         ("Как добраться", {"fields": ("map_2gis", "map_google")}),
+        ("Instagram", {"fields": ("instagram",)}),
         ("Правила проживания", {"fields": ("rules_ru", "rules_ky", "rules_en")}),
     )
 

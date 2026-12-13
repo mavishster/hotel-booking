@@ -90,6 +90,7 @@ def build_context(booking, lang, settings_obj, request=None):
         "qr_link": qr_url(settings_obj, request),
         "map_2gis": settings_obj.map_2gis,
         "map_google": settings_obj.map_google,
+        "instagram": settings_obj.instagram,
         "rules": getattr(settings_obj, f"rules_{lang}", "").strip(),
     }
 

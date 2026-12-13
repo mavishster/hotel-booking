@@ -1726,6 +1726,7 @@ class WhatsAppMessageTests(TestCase):
         self.settings.payment_phone = "MBank +996 700 111 222"
         self.settings.map_2gis = "https://2gis.kg/x"
         self.settings.map_google = ""
+        self.settings.instagram = "https://instagram.com/alatoo"
         self.settings.save()
         self.booking = Booking.objects.create(
             room=self.room, booking_mode="ROOM", check_in=date(2026, 12, 10), check_out=date(2026, 12, 13),
@@ -1754,6 +1755,7 @@ class WhatsAppMessageTests(TestCase):
         self.assertIn("MBank +996 700 111 222", ru)
         self.assertIn("2ГИС: https://2gis.kg/x", ru)
         self.assertNotIn("Google Maps", ru)            # пустая ссылка — строки нет
+        self.assertIn("Instagram: https://instagram.com/alatoo", ru)
         self.assertNotIn("{", ru)
         self.assertIn("конные прогулки", ru)
         self.assertIn("Тишина после 23:00", ru)

@@ -9,5 +9,6 @@ A friendly reminder: we are expecting you at {hotel_name} on {check_in}.
 📍 Google Maps: {map_google}
 
 Need a transfer, lunch, dinner or horse riding? Message us and we will arrange it 🐎
+📸 Instagram: {instagram}
 📞 {hotel_phone}
 See you soon!

@@ -776,6 +776,8 @@ class HotelSettings(models.Model):
     qr_token = models.CharField(max_length=32, blank=True, editable=False)
     map_2gis = models.URLField("Ссылка 2ГИС", blank=True)
     map_google = models.URLField("Ссылка Google Maps", blank=True)
+    instagram = models.URLField("Ссылка Instagram", blank=True,
+                                help_text="Например: https://instagram.com/your_glamping")
     checkin_time = models.CharField("Заезд с", max_length=10, default="14:00")
     checkout_time = models.CharField("Выезд до", max_length=10, default="12:00")
     rules_ru = models.TextField("Правила (русский)", blank=True)
@@ -816,7 +818,7 @@ class MessageTemplate(models.Model):
             "Поля в фигурных скобках подставятся сами: {guest_name} {hotel_name} {room} "
             "{check_in} {check_out} {nights} {guests} {rate} {total} {paid} {balance} "
             "{checkin_time} {checkout_time} {payment_phone} {payment_recipient} "
-            "{payment_link} {qr_link} {map_2gis} {map_google} {rules} {hotel_phone}. "
+            "{payment_link} {qr_link} {map_2gis} {map_google} {instagram} {rules} {hotel_phone}. "
             "Строка, в которой поле оказалось пустым, в сообщение не попадёт."
         ),
     )

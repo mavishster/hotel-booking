@@ -9,5 +9,6 @@
 📍 Google Maps: {map_google}
 
 Нужен трансфер, обед, ужин или конная прогулка? Напишите — всё организуем 🐎
+📸 Instagram: {instagram}
 📞 {hotel_phone}
 До встречи!
