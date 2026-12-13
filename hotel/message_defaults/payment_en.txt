@@ -1,0 +1,21 @@
+Hello, {guest_name}! 🌿
+Thank you for choosing {hotel_name}.
+
+🏡 {room}
+📅 {check_in} – {check_out}, {nights}
+👥 {guests}
+🍽 Rate: {rate}
+💰 Total: {total} KGS
+✅ Already paid: {paid} KGS
+💳 To pay: {balance} KGS
+
+To secure your booking, please make a prepayment:
+📱 {payment_phone}
+👤 Recipient: {payment_recipient}
+🔗 Pay online: {payment_link}
+🔳 Payment QR code: {qr_link}
+
+After paying, please send a screenshot of the receipt to this chat 🙏
+
+✨ Also available for an extra charge: lunches and dinners, horse riding, transfers.
+📞 {hotel_phone}

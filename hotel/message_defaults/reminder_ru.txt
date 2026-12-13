@@ -1,0 +1,13 @@
+Здравствуйте, {guest_name}! 🌿
+Напоминаем: ждём вас {check_in} в {hotel_name}.
+
+🏡 {room}, {nights}
+🕑 Заезд с {checkin_time}, выезд {check_out} до {checkout_time}.
+💳 Остаток к оплате при заезде: {balance} сом
+
+📍 2ГИС: {map_2gis}
+📍 Google Maps: {map_google}
+
+Нужен трансфер, обед, ужин или конная прогулка? Напишите — всё организуем 🐎
+📞 {hotel_phone}
+До встречи!

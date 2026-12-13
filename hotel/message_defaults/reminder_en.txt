@@ -1,0 +1,13 @@
+Hello, {guest_name}! 🌿
+A friendly reminder: we are expecting you at {hotel_name} on {check_in}.
+
+🏡 {room}, {nights}
+🕑 Check-in from {checkin_time}, check-out on {check_out} until {checkout_time}.
+💳 Balance to pay on arrival: {balance} KGS
+
+📍 2GIS: {map_2gis}
+📍 Google Maps: {map_google}
+
+Need a transfer, lunch, dinner or horse riding? Message us and we will arrange it 🐎
+📞 {hotel_phone}
+See you soon!

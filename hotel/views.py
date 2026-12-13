@@ -20,6 +20,7 @@ from django.core.exceptions import ValidationError
 
 from .forms import BookingForm
 from .report_extras import extra_reports
+from .messaging import booking_messages, whatsapp_number
 
 import json
 
@@ -520,6 +521,8 @@ def booking_detail(request, booking_id):
         "payment_methods": Payment.Method.choices,
         "allowed_statuses": booking.STATUS_TRANSITIONS.get(booking.status, set()),
         "status_choices": Booking.Status.choices,
+        "wa_messages": booking_messages(booking, request),
+        "wa_number": whatsapp_number(booking),
     })
 
 

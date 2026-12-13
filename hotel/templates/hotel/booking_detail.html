@@ -11,6 +11,8 @@
 .pay-form input,.pay-form select,.status-form input,.status-form select{width:100%;font-size:16px;flex:1 1 100%}.pay-form input[name=amount]{width:100%}.pay-form button,.status-form button{width:100%}
 .actions .button{flex:1 1 auto;text-align:center}.button.danger{margin-left:0}
 .pay-table thead{display:none}.pay-table,.pay-table tbody,.pay-table tr,.pay-table td{display:block;width:100%}.pay-table tr{position:relative;padding:10px 0;border-bottom:1px solid #eaecf0}.pay-table td{border:0;padding:2px 0}.pay-table td.num{text-align:left;font-weight:600;font-size:16px}.pay-table td.del{position:absolute;top:8px;right:0;width:auto}}
+.wa-panel{margin-top:24px;padding:18px;border:1px solid #c6f0d6;border-radius:12px;background:#f6fef9}.wa-panel h2{margin:0 0 12px;font-size:18px}.wa-controls{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}.wa-seg{display:inline-flex;border:1px solid #d0d5dd;border-radius:8px;overflow:hidden;background:#fff}.wa-seg button{padding:8px 11px;border:0;background:#fff;font:inherit;font-size:13px;cursor:pointer}.wa-seg button+button{border-left:1px solid #d0d5dd}.wa-seg button.active{background:#128c4a;color:#fff;font-weight:600}#wa-text{width:100%;box-sizing:border-box;padding:12px;border:1px solid #d0d5dd;border-radius:10px;font:inherit;font-size:14px;line-height:1.45;background:#fff;resize:vertical}.wa-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:10px}.button.wa-send{background:#25d366;border-color:#25d366;color:#fff;font-weight:600}.wa-note{margin:8px 0 0;color:#667085;font-size:12px}.wa-settings{font-size:13px;color:#3538cd}
+@media(max-width:600px){.wa-seg{display:flex;width:100%}.wa-seg button{flex:1}.wa-actions .button{flex:1 1 auto;text-align:center}}
     </style>
 </head>
 <body><main class="container"><article class="card">
@@ -39,6 +41,69 @@
         <div class="item"><strong>{% trans "Created by" %}</strong>{{ booking.created_by|default:"—" }}</div>
         {% if booking.status == "CANCELLED" %}<div class="item"><strong>{% trans "Cancellation reason" %}</strong>{{ booking.cancellation_reason|default:"—" }}</div>{% endif %}
     </div>
+    {% if wa_messages %}
+    <section class="wa-panel" id="whatsapp">
+        <h2>WhatsApp</h2>
+        <div class="wa-controls">
+            <div class="wa-seg" id="wa-kind">
+                {% for kind, item in wa_messages.items %}<button type="button" data-kind="{{ kind }}"{% if forloop.first %} class="active"{% endif %}>{{ item.label }}</button>{% endfor %}
+            </div>
+            <div class="wa-seg" id="wa-lang">
+                <button type="button" data-lang="ru" class="active">RU</button><button type="button" data-lang="ky">KG</button><button type="button" data-lang="en">EN</button>
+            </div>
+        </div>
+        <textarea id="wa-text" rows="14" aria-label="{% trans 'Message text' %}"></textarea>
+        <div class="wa-actions">
+            {% if wa_number %}
+            <a class="button wa-send" id="wa-send" href="#" target="_blank" rel="noopener">{% trans "Open in WhatsApp" %}</a>
+            {% else %}
+            <span class="wa-note">{% trans "No valid phone number in the booking — copy the text and send it manually." %}</span>
+            {% endif %}
+            <button type="button" class="button secondary" id="wa-copy">{% trans "Copy text" %}</button>
+            {% if user.is_staff %}<a class="wa-settings" href="{% url 'admin:hotel_hotelsettings_changelist' %}">{% trans "Payment details, maps and rules" %}</a>{% endif %}
+        </div>
+        <p class="wa-note">{% trans "You can edit the text before sending. WhatsApp opens the chat with this guest; press Send there." %}</p>
+    </section>
+    {{ wa_messages|json_script:"wa-data" }}
+    <script>
+    (function () {
+        const data = JSON.parse(document.getElementById("wa-data").textContent);
+        const number = "{{ wa_number }}";
+        const text = document.getElementById("wa-text");
+        const send = document.getElementById("wa-send");
+        let kind = Object.keys(data)[0], lang = "ru";
+        try { lang = localStorage.getItem("wa-lang") || "ru"; } catch (e) {}
+        function mark(groupId, attr, value) {
+            document.querySelectorAll("#" + groupId + " button").forEach(b =>
+                b.classList.toggle("active", b.dataset[attr] === value));
+        }
+        function link() {
+            if (send) send.href = "https://wa.me/" + number + "?text=" + encodeURIComponent(text.value);
+        }
+        function show() {
+            const texts = data[kind].texts;
+            if (!texts[lang]) lang = Object.keys(texts)[0];
+            mark("wa-kind", "kind", kind);
+            mark("wa-lang", "lang", lang);
+            text.value = texts[lang];
+            link();
+        }
+        document.querySelectorAll("#wa-kind button").forEach(b => b.addEventListener("click", () => { kind = b.dataset.kind; show(); }));
+        document.querySelectorAll("#wa-lang button").forEach(b => b.addEventListener("click", () => {
+            lang = b.dataset.lang;
+            try { localStorage.setItem("wa-lang", lang); } catch (e) {}
+            show();
+        }));
+        text.addEventListener("input", link);
+        document.getElementById("wa-copy").addEventListener("click", () => {
+            const done = () => { const btn = document.getElementById("wa-copy"); const old = btn.textContent; btn.textContent = "✓"; setTimeout(() => btn.textContent = old, 1200); };
+            if (navigator.clipboard) navigator.clipboard.writeText(text.value).then(done);
+            else { text.select(); document.execCommand("copy"); done(); }
+        });
+        show();
+    })();
+    </script>
+    {% endif %}
     <section class="payments">
         <h2>{% trans "Payments" %}</h2>
         <div class="money">

@@ -123,3 +123,17 @@ def guest_update(request, guest_id):
     guest.save(update_fields=["name", "notes"])
     messages.success(request, _("Guest saved."))
     return redirect("guest_detail", guest_id=guest.pk)
+
+
+def payment_qr(request, token):
+    """Публичная картинка QR-кода для оплаты (ссылка уходит гостю)."""
+    from django.http import Http404, HttpResponse
+
+    from .models import HotelSettings
+
+    settings_obj = HotelSettings.objects.filter(qr_token=token).exclude(qr_token="").first()
+    if not settings_obj or not settings_obj.qr_image:
+        raise Http404
+    response = HttpResponse(bytes(settings_obj.qr_image), content_type=settings_obj.qr_content_type or "image/png")
+    response["Cache-Control"] = "public, max-age=3600"
+    return response

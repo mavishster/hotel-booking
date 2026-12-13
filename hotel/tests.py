@@ -1712,3 +1712,76 @@ class PhoneAndGuestTests(TestCase):
         module.link(global_apps, None)
         booking.refresh_from_db()
         self.assertEqual(booking.guest.phone, "+996507123456")
+
+
+class WhatsAppMessageTests(TestCase):
+    def setUp(self):
+        from hotel.models import HotelSettings
+        self.user = get_user_model().objects.create_user("wa", password="pass-12345", is_staff=True, is_superuser=True)
+        self.client.force_login(self.user)
+        room_type = RoomType.objects.create(name="Barnhouse", capacity=4)
+        self.room = Room.objects.create(room_type=room_type, number="Burnhouse 2")
+        self.settings = HotelSettings.load()
+        self.settings.hotel_name = "Ала-Тоо Глэмпинг"
+        self.settings.payment_phone = "MBank +996 700 111 222"
+        self.settings.map_2gis = "https://2gis.kg/x"
+        self.settings.map_google = ""
+        self.settings.save()
+        self.booking = Booking.objects.create(
+            room=self.room, booking_mode="ROOM", check_in=date(2026, 12, 10), check_out=date(2026, 12, 13),
+            adults_count=2, children_count=1, children_ages=[6], total_price=Decimal("22500"),
+            status=Booking.Status.CONFIRMED, guest_name="Асель", guest_phone="0507 123 456",
+        )
+        Payment.objects.create(booking=self.booking, amount=Decimal("10000"), method="CASH", created_by=self.user)
+
+    def test_render_drops_empty_lines_and_headers(self):
+        from hotel.messaging import render_text
+        body = "Hi, {guest_name}!\nPay:\n{a}\n{b}\n\nMap: {m}\nEnd"
+        self.assertEqual(render_text(body, {"guest_name": "", "a": "", "b": "", "m": "x"}), "Hi!\n\nMap: x\nEnd")
+        self.assertEqual(render_text(body, {"guest_name": "A", "a": "1", "b": "", "m": ""}), "Hi, A!\nPay:\n1\n\nEnd")
+
+    def test_default_templates_in_three_languages(self):
+        from hotel.messaging import booking_messages
+        data = booking_messages(self.booking)
+        self.assertEqual(set(data), {"CONFIRMATION", "PAYMENT", "REMINDER"})
+        ru = data["CONFIRMATION"]["texts"]["ru"]
+        self.assertIn("Здравствуйте, Асель!", ru)
+        self.assertIn("10.12.2026 – 13.12.2026, 3 ночи", ru)
+        self.assertIn("2 взрослых, 1 ребёнок (6 лет)", ru)
+        self.assertIn("Стоимость: 22 500 сом", ru)
+        self.assertIn("Предоплата получена: 10 000 сом", ru)
+        self.assertIn("Остаток к оплате: 12 500 сом", ru)
+        self.assertIn("MBank +996 700 111 222", ru)
+        self.assertIn("2ГИС: https://2gis.kg/x", ru)
+        self.assertNotIn("Google Maps", ru)            # пустая ссылка — строки нет
+        self.assertNotIn("{", ru)
+        self.assertIn("конные прогулки", ru)
+        self.assertIn("Тишина после 23:00", ru)
+        self.assertIn("Саламатсызбы, Асель!", data["CONFIRMATION"]["texts"]["ky"])
+        self.assertIn("3 түн", data["CONFIRMATION"]["texts"]["ky"])
+        self.assertIn("2 adults, 1 child (age 6)", data["CONFIRMATION"]["texts"]["en"])
+
+    def test_detail_page_has_panel_and_number(self):
+        response = self.client.get(reverse("booking_detail", args=[self.booking.pk]))
+        self.assertContains(response, "Открыть в WhatsApp")
+        self.assertEqual(response.context["wa_number"], "996507123456")
+
+    def test_qr_upload_and_public_link(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from hotel.messaging import booking_messages
+        png = b"\\x89PNG\\r\\n\\x1a\\nfake"
+        url = reverse("admin:hotel_hotelsettings_change", args=[self.settings.pk])
+        form = self.client.get(url).context["adminform"].form
+        data = {k: (v if v is not None else "") for k, v in form.initial.items() if k not in ("qr_upload", "qr_remove")}
+        data["qr_upload"] = SimpleUploadedFile("qr.png", png, content_type="image/png")
+        response = self.client.post(url, data)
+        self.assertEqual(response.status_code, 302)
+        self.settings.refresh_from_db()
+        self.assertTrue(self.settings.qr_token)
+        public = self.client.__class__()  # без входа
+        image = public.get(reverse("payment_qr", args=[self.settings.qr_token]))
+        self.assertEqual(image.status_code, 200)
+        self.assertEqual(image.content, png)
+        self.assertEqual(public.get(reverse("payment_qr", args=["wrong"])).status_code, 404)
+        text = booking_messages(self.booking)["PAYMENT"]["texts"]["ru"]
+        self.assertIn(reverse("payment_qr", args=[self.settings.qr_token]), text)

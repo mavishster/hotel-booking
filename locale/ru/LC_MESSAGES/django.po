@@ -1512,5 +1512,38 @@ msgstr "Заменить имя на"
 msgid "bookings"
 msgstr "брони"
 
+msgid "Message text"
+msgstr "Текст сообщения"
+
+msgid "Open in WhatsApp"
+msgstr "Открыть в WhatsApp"
+
+msgid ""
+"No valid phone number in the booking — copy the text and send it manually."
+msgstr ""
+"В брони нет корректного номера — скопируйте текст и отправьте вручную."
+
+msgid "Copy text"
+msgstr "Скопировать текст"
+
+msgid "Payment details, maps and rules"
+msgstr "Реквизиты, карты и правила"
+
+msgid ""
+"You can edit the text before sending. WhatsApp opens the chat with this "
+"guest; press Send there."
+msgstr ""
+"Текст можно поправить перед отправкой. WhatsApp откроет чат с гостем — там "
+"нажмите «Отправить»."
+
+msgid "Booking confirmation"
+msgstr "Подтверждение"
+
+msgid "Prepayment details"
+msgstr "Реквизиты для предоплаты"
+
+msgid "Reminder before arrival"
+msgstr "Напоминание о заезде"
+
 #~ msgid "Entire glamping unit"
 #~ msgstr "Комната целиком"

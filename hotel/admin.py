@@ -2,7 +2,8 @@
 from django import forms
 from django.contrib import admin, messages
 from django.db import transaction
-from django.http import JsonResponse
+from django.http import HttpResponseRedirect, JsonResponse
+from django.utils.html import format_html
 from django.urls import path, reverse
 from .models import (
     AuditLog,
@@ -11,6 +12,8 @@ from .models import (
     BookingSourceOption,
     DietaryOption,
     Guest,
+    HotelSettings,
+    MessageTemplate,
     Payment,
     RatePlan,
     RateRule,
@@ -320,3 +323,71 @@ class AuditLogAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+class HotelSettingsForm(forms.ModelForm):
+    qr_upload = forms.FileField(
+        label="Загрузить QR-код", required=False,
+        help_text="Картинка QR-кода из банковского приложения (до 1 МБ). "
+                  "Гостю уйдёт ссылка на эту картинку.",
+    )
+    qr_remove = forms.BooleanField(label="Удалить QR-код", required=False)
+
+    class Meta:
+        model = HotelSettings
+        fields = "__all__"
+
+    def clean_qr_upload(self):
+        upload = self.cleaned_data.get("qr_upload")
+        if upload and upload.size > 1024 * 1024:
+            raise forms.ValidationError("Файл больше 1 МБ.")
+        if upload and (upload.content_type or "") not in ("image/png", "image/jpeg", "image/webp", "image/gif"):
+            raise forms.ValidationError("Загрузите картинку PNG, JPG или WEBP.")
+        return upload
+
+
+@admin.register(HotelSettings)
+class HotelSettingsAdmin(admin.ModelAdmin):
+    form = HotelSettingsForm
+    readonly_fields = ("qr_preview",)
+    fieldsets = (
+        ("Глэмпинг", {"fields": ("hotel_name", "hotel_phone", "checkin_time", "checkout_time")}),
+        ("Оплата", {"fields": ("payment_phone", "payment_recipient", "payment_link", "qr_preview", "qr_upload", "qr_remove")}),
+        ("Как добраться", {"fields": ("map_2gis", "map_google")}),
+        ("Правила проживания", {"fields": ("rules_ru", "rules_ky", "rules_en")}),
+    )
+
+    @admin.display(description="Текущий QR-код")
+    def qr_preview(self, obj):
+        if not obj or not obj.qr_image:
+            return "—"
+        from .messaging import qr_url
+        return format_html('<img src="{}" style="max-width:180px;border:1px solid #ddd">', qr_url(obj, None))
+
+    def has_add_permission(self, request):
+        return not HotelSettings.objects.exists()
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def changelist_view(self, request, extra_context=None):
+        obj = HotelSettings.load()
+        return HttpResponseRedirect(reverse("admin:hotel_hotelsettings_change", args=[obj.pk]))
+
+    def save_model(self, request, obj, form, change):
+        upload = form.cleaned_data.get("qr_upload")
+        if form.cleaned_data.get("qr_remove"):
+            obj.qr_image, obj.qr_content_type = None, ""
+        elif upload:
+            obj.qr_image = upload.read()
+            obj.qr_content_type = upload.content_type or "image/png"
+            import secrets
+            obj.qr_token = secrets.token_urlsafe(12)
+        super().save_model(request, obj, form, change)
+
+
+@admin.register(MessageTemplate)
+class MessageTemplateAdmin(admin.ModelAdmin):
+    list_display = ("kind", "language", "is_active")
+    list_filter = ("kind", "language", "is_active")
+    list_editable = ("is_active",)

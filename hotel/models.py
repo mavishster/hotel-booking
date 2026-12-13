@@ -757,3 +757,76 @@ def link_guest(booking):
     if not guest.name and booking.guest_name:
         guest.name = booking.guest_name
         guest.save(update_fields=["name"])
+
+
+class HotelSettings(models.Model):
+    """Общие настройки для сообщений гостям (одна запись)."""
+
+    hotel_name = models.CharField("Название", max_length=150, default="наш глэмпинг")
+    hotel_phone = models.CharField("Телефон для гостей", max_length=40, blank=True)
+    payment_phone = models.CharField(
+        "Номер для перевода", max_length=60, blank=True,
+        help_text="Например: MBank / О!Деньги +996 700 000 000",
+    )
+    payment_recipient = models.CharField("Получатель", max_length=100, blank=True)
+    payment_link = models.URLField("Ссылка на оплату", blank=True,
+                                   help_text="Если банк даёт ссылку вместо QR-кода.")
+    qr_image = models.BinaryField("QR-код для оплаты", blank=True, null=True, editable=False)
+    qr_content_type = models.CharField(max_length=50, blank=True, editable=False)
+    qr_token = models.CharField(max_length=32, blank=True, editable=False)
+    map_2gis = models.URLField("Ссылка 2ГИС", blank=True)
+    map_google = models.URLField("Ссылка Google Maps", blank=True)
+    checkin_time = models.CharField("Заезд с", max_length=10, default="14:00")
+    checkout_time = models.CharField("Выезд до", max_length=10, default="12:00")
+    rules_ru = models.TextField("Правила (русский)", blank=True)
+    rules_ky = models.TextField("Правила (кыргызский)", blank=True)
+    rules_en = models.TextField("Правила (английский)", blank=True)
+
+    class Meta:
+        verbose_name = "Настройки сообщений"
+        verbose_name_plural = "Настройки сообщений"
+
+    def __str__(self):
+        return "Настройки сообщений"
+
+    @classmethod
+    def load(cls):
+        obj = cls.objects.order_by("pk").first()
+        return obj or cls.objects.create()
+
+
+class MessageTemplate(models.Model):
+    """Шаблон сообщения гостю для WhatsApp."""
+
+    class Kind(models.TextChoices):
+        CONFIRMATION = "CONFIRMATION", _("Booking confirmation")
+        PAYMENT = "PAYMENT", _("Prepayment details")
+        REMINDER = "REMINDER", _("Reminder before arrival")
+
+    class Language(models.TextChoices):
+        RU = "ru", "Русский"
+        KY = "ky", "Кыргызча"
+        EN = "en", "English"
+
+    kind = models.CharField("Тип", max_length=20, choices=Kind.choices)
+    language = models.CharField("Язык", max_length=2, choices=Language.choices)
+    body = models.TextField(
+        "Текст",
+        help_text=(
+            "Поля в фигурных скобках подставятся сами: {guest_name} {hotel_name} {room} "
+            "{check_in} {check_out} {nights} {guests} {rate} {total} {paid} {balance} "
+            "{checkin_time} {checkout_time} {payment_phone} {payment_recipient} "
+            "{payment_link} {qr_link} {map_2gis} {map_google} {rules} {hotel_phone}. "
+            "Строка, в которой поле оказалось пустым, в сообщение не попадёт."
+        ),
+    )
+    is_active = models.BooleanField("Активен", default=True)
+
+    class Meta:
+        ordering = ["kind", "language"]
+        unique_together = [("kind", "language")]
+        verbose_name = "Шаблон сообщения"
+        verbose_name_plural = "Шаблоны сообщений"
+
+    def __str__(self):
+        return f"{self.get_kind_display()} · {self.get_language_display()}"

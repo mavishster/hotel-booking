@@ -1,0 +1,29 @@
+Здравствуйте, {guest_name}! 🌿
+Ваша бронь в {hotel_name} подтверждена.
+
+🏡 {room}
+📅 {check_in} – {check_out}, {nights}
+👥 {guests}
+🍽 Тариф: {rate}
+
+💰 Стоимость: {total} сом
+✅ Предоплата получена: {paid} сом
+💳 Остаток к оплате: {balance} сом
+
+Оплатить можно переводом:
+📱 {payment_phone}
+👤 Получатель: {payment_recipient}
+🔗 Оплата по ссылке: {payment_link}
+🔳 QR-код для оплаты: {qr_link}
+
+🕑 Заезд с {checkin_time}, выезд до {checkout_time}.
+📍 2ГИС: {map_2gis}
+📍 Google Maps: {map_google}
+
+📋 Правила проживания:
+{rules}
+
+✨ За дополнительную плату организуем обеды и ужины, конные прогулки и трансфер. Просто напишите нам!
+
+📞 {hotel_phone}
+Ждём вас! 😊
