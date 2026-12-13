@@ -1,0 +1,115 @@
+{% extends "hotel/base.html" %}
+{% load i18n %}
+
+{% block title %}{{ guest.name|default:guest.phone_display }}{% endblock %}
+{% block topbar_title %}{% trans "Guest card" %}{% endblock %}
+{% block topbar_subtitle %}{{ guest.phone_display }}{% endblock %}
+
+{% block extra_css %}
+        .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
+        .card, .panel { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: 0 3px 12px #18223005; min-width: 0; }
+        .card { padding: 16px 18px; }
+        .card-label { margin: 0 0 8px; color: var(--muted); font-size: 13px; }
+        .card-value { margin: 0; font-size: 24px; font-weight: 700; white-space: nowrap; }
+        .card-value.red { color: #b42318; }
+        .layout { display: grid; grid-template-columns: 340px 1fr; gap: 18px; align-items: start; }
+        .panel { padding: 20px; }
+        .panel h2 { margin-bottom: 14px; }
+        label { display: block; margin: 0 0 6px; color: var(--muted); font-size: 13px; }
+        input[type=text], textarea {
+            width: 100%; box-sizing: border-box; padding: 9px 11px; margin-bottom: 14px;
+            border: 1px solid var(--border); border-radius: 8px; font: inherit; background: #fff;
+        }
+        textarea { min-height: 120px; resize: vertical; }
+        .phone-line { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+        .phone-line a { text-decoration: none; }
+        .button.wa { border-color: #25d366; color: #128c4a; }
+        table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        th, td { padding: 10px 8px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+        th { color: var(--muted); font-size: 12px; font-weight: 600; }
+        tr:last-child td { border-bottom: 0; }
+        td.num, th.num { text-align: right; white-space: nowrap; }
+        td a { color: var(--text); font-weight: 600; text-decoration: none; }
+        td a:hover { color: var(--primary); }
+        .sub { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+        .due { color: #b42318; font-weight: 700; }
+        .status { display: inline-block; padding: 2px 8px; border-radius: 10px; background: #f2f4f7; font-size: 12px; }
+        .status.CANCELLED, .status.NO_SHOW { background: #fef3f2; color: #b42318; }
+        .status.CHECKED_IN { background: #ecfdf3; color: #067647; }
+        .heading-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+        @media (max-width: 1000px) { .layout { grid-template-columns: 1fr; } .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        @media (max-width: 700px) {
+            .card-value { font-size: 20px; }
+            .panel { padding: 16px; }
+            thead { display: none; }
+            table, tbody, tr, td { display: block; width: 100%; }
+            tr { padding: 10px 0; border-bottom: 1px solid var(--border); position: relative; }
+            td { padding: 2px 0; border: 0; }
+            td.num { text-align: left; }
+            td.amount { position: absolute; top: 10px; right: 0; width: auto; text-align: right; }
+        }
+{% endblock %}
+
+{% block content %}
+<div class="page-heading">
+    <div>
+        <h1>{{ guest.name|default:"—" }}</h1>
+        <p class="subtitle">{{ guest.phone_display }}</p>
+    </div>
+    <div class="heading-actions">
+        <a class="button" href="{% url 'guest_list' %}">{% trans "All guests" %}</a>
+        <a class="button primary" href="{{ new_booking_url }}">{% trans "New booking for this guest" %}</a>
+    </div>
+</div>
+
+<div class="stats">
+    <div class="card"><p class="card-label">{% trans "Stays" %}</p><p class="card-value">{{ guest.visits }}</p></div>
+    <div class="card"><p class="card-label">{% trans "Nights" %}</p><p class="card-value">{{ nights }}</p></div>
+    <div class="card"><p class="card-label">{% trans "Spent" %}</p><p class="card-value">{{ guest.spent|default:0|floatformat:"-2g" }} KGS</p></div>
+    <div class="card"><p class="card-label">{% trans "Owes" %}</p><p class="card-value{% if debt %} red{% endif %}">{{ debt|floatformat:"-2g" }} KGS</p></div>
+</div>
+
+<div class="layout">
+    <section class="panel">
+        <h2>{% trans "Contacts and notes" %}</h2>
+        <div class="phone-line">
+            <a class="button" href="tel:{{ guest.phone }}">📞 {% trans "Call" %}</a>
+            <a class="button wa" href="https://wa.me/{{ guest.phone|slice:'1:' }}" target="_blank" rel="noopener">WhatsApp</a>
+        </div>
+        <form method="post" action="{% url 'guest_update' guest.pk %}">
+            {% csrf_token %}
+            <label for="guest-name">{% trans "Name" %}</label>
+            <input type="text" id="guest-name" name="name" value="{{ guest.name }}" maxlength="150">
+            <label for="guest-notes">{% trans "Notes" %}</label>
+            <textarea id="guest-notes" name="notes" placeholder="{% trans 'e.g. likes Burnhouse 2, does not eat lamb, comes with a dog' %}">{{ guest.notes }}</textarea>
+            <button class="button primary" type="submit">{% trans "Save" %}</button>
+        </form>
+    </section>
+
+    <section class="panel">
+        <h2>{% trans "Booking history" %}</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>{% trans "Dates" %}</th>
+                    <th>{% trans "Room" %}</th>
+                    <th>{% trans "Status" %}</th>
+                    <th class="num">{% trans "Total" %}</th>
+                    <th class="num">{% trans "Balance" %}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for booking in bookings %}
+                <tr>
+                    <td><a href="{% url 'booking_detail' booking.pk %}">{{ booking.check_in|date:"d.m.Y" }} – {{ booking.check_out|date:"d.m.Y" }}</a><span class="sub">{{ booking.guest_name|default:"" }}{% if booking.rate_plan %} · {{ booking.rate_plan.name }}{% endif %}</span></td>
+                    <td>{{ booking.room.number }}</td>
+                    <td><span class="status {{ booking.status }}">{{ booking.get_status_display }}</span></td>
+                    <td class="num amount">{{ booking.total_price|default:0|floatformat:"-2g" }} KGS</td>
+                    <td class="num">{% if booking.money.balance > 0 and booking.status != 'CANCELLED' and booking.status != 'NO_SHOW' %}<span class="due">{{ booking.money.balance|floatformat:"-2g" }}</span>{% else %}—{% endif %}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </section>
+</div>
+{% endblock %}

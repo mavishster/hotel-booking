@@ -21,7 +21,7 @@
         <div class="item"><strong>{% trans "Booking type" %}</strong>{{ booking.get_booking_mode_display }}{% if booking.booking_mode == 'BED' %} — {{ booking.beds.all|join:", " }}{% endif %}</div>
         <div class="item"><strong>{% trans "Check-in" %}</strong>{{ booking.check_in|date:"d M Y" }}</div>
         <div class="item"><strong>{% trans "Check-out" %}</strong>{{ booking.check_out|date:"d M Y" }}</div>
-        <div class="item"><strong>{% trans "Guest" %}</strong>{{ booking.guest_name|default:"—" }} · {{ booking.guest_phone|default:"—" }}</div>
+        <div class="item"><strong>{% trans "Guest" %}</strong>{{ booking.guest_name|default:"—" }} · {{ booking.guest_phone|default:"—" }}{% if booking.guest_id %} · <a href="{% url 'guest_detail' booking.guest_id %}">{% trans "guest card" %}{% if booking.guest.bookings.count > 1 %} ({{ booking.guest.bookings.count }} {% trans "bookings" %}){% endif %}</a>{% endif %}</div>
         <div class="item"><strong>{% trans "Guests" %}</strong>{% blocktrans count counter=booking.adults_count %}{{ counter }} adult{% plural %}{{ counter }} adults{% endblocktrans %}{% if booking.children_count %}, {% blocktrans count counter=booking.children_count %}{{ counter }} child{% plural %}{{ counter }} children{% endblocktrans %}{% endif %}</div>
         <div class="item"><strong>{% trans "Rate" %}</strong>{{ booking.rate_plan.name|default:"—" }}</div>
         <div class="item"><strong>{% trans "Breakfasts" %}</strong>{% if booking.breakfast_count %}{{ booking.breakfast_count }} ({% trans "included" %}){% else %}—{% endif %}</div>

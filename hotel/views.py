@@ -32,6 +32,18 @@ from .services import (
     save_booking_safely,
 )
 
+def _lookup_labels():
+    return {
+        "found": _("Guest found"),
+        "visits": _("Stays"),
+        "last": _("last"),
+        "spent": _("spent"),
+        "card": _("guest card"),
+        "fill": _("Fill in"),
+        "replace_name": _("Replace the name with"),
+    }
+
+
 def _safe_next(request):
     """Адрес возврата из ?next=, только внутри нашего сайта."""
     target = request.GET.get("next") or ""
@@ -476,7 +488,7 @@ def booking_create(request):
 
     else:
         initial = {}
-        for field in ("room", "check_in", "check_out"):
+        for field in ("room", "check_in", "check_out", "guest_name", "guest_phone"):
             if request.GET.get(field):
                 initial[field] = request.GET[field]
         form = BookingForm(initial=initial)
@@ -484,7 +496,12 @@ def booking_create(request):
     return render(
         request,
         "hotel/booking_form.html",
-        {"form": form, "price_labels": _price_labels(request), "next_url": _safe_next(request)},
+        {
+            "form": form,
+            "price_labels": _price_labels(request),
+            "next_url": _safe_next(request),
+            "lookup_labels": _lookup_labels(),
+        },
     )
 
 
@@ -575,6 +592,7 @@ def booking_edit(request, booking_id):
             "booking": booking,
             "price_labels": _price_labels(request),
             "other_paid": _other_payments_total(booking),
+            "lookup_labels": _lookup_labels(),
         },
     )
 

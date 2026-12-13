@@ -139,6 +139,13 @@
             margin: 0;
         }
 
+        .guest-hint { margin-top: 8px; padding: 10px 12px; border: 1px solid #c7d7fe; border-radius: 10px; background: #f5f8ff; font-size: 13px; }
+        .guest-hint .g { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 0; }
+        .guest-hint .g + .g { border-top: 1px solid #dfe7fd; }
+        .guest-hint .meta { color: #475467; margin-top: 2px; }
+        .guest-hint .note { color: #93370d; margin-top: 2px; }
+        .guest-hint button { flex-shrink: 0; padding: 6px 10px; border: 0; border-radius: 7px; background: #4263eb; color: #fff; font: inherit; font-size: 13px; cursor: pointer; }
+        .guest-hint a { color: #3538cd; }
         .help {
             color: #6b7280;
             font-size: 13px;
@@ -472,6 +479,7 @@
                     {% for error in form.guest_phone.errors %}
                     <div class="errors">{{ error }}</div>
                     {% endfor %}
+                    <div class="guest-hint" id="guest-hint" hidden></div>
                 </div>
 
                 <div class="field">
@@ -1166,6 +1174,65 @@
             });
             updateTransferField();
             refresh();
+        })();
+    </script>
+
+    {{ lookup_labels|json_script:"guest-lookup-labels" }}
+    <script>
+        (function () {
+            const phone = document.getElementById("id_guest_phone");
+            const box = document.getElementById("guest-hint");
+            if (!phone || !box) return;
+            const labels = JSON.parse(document.getElementById("guest-lookup-labels").textContent);
+            const url = "{% url 'guest_lookup' %}";
+            let timer = null, lastQuery = "";
+
+            function esc(text) {
+                const div = document.createElement("div");
+                div.textContent = text == null ? "" : String(text);
+                return div.innerHTML;
+            }
+            function fill(guest) {
+                const name = document.getElementById("id_guest_name");
+                if (name && (!name.value.trim() || name.value.trim() === guest.name || confirm(labels.replace_name + " «" + guest.name + "»?"))) {
+                    name.value = guest.name;
+                }
+                const diet = new Set(guest.dietary || []);
+                document.querySelectorAll('input[name="dietary_requirements"]').forEach(cb => {
+                    if (diet.has(cb.value)) cb.checked = true;
+                });
+                const allergies = document.getElementById("id_allergies");
+                if (allergies && !allergies.value.trim() && guest.allergies) allergies.value = guest.allergies;
+                box.hidden = true;
+            }
+            function render(results) {
+                if (!results.length) { box.hidden = true; return; }
+                box.innerHTML = results.map((g, i) =>
+                    '<div class="g"><div><b>' + labels.found + ': ' + esc(g.name || "—") + '</b> · ' + esc(g.phone) +
+                    '<div class="meta">' + esc(labels.visits) + ': ' + g.visits +
+                    (g.last_visit ? ' · ' + esc(labels.last) + ' ' + esc(g.last_visit) : '') +
+                    ' · ' + esc(labels.spent) + ' ' + esc(Number(g.spent).toLocaleString("ru-RU")) + ' KGS' +
+                    ' · <a href="' + g.url + '" target="_blank">' + esc(labels.card) + '</a></div>' +
+                    (g.notes ? '<div class="note">' + esc(g.notes) + '</div>' : '') +
+                    '</div><button type="button" data-i="' + i + '">' + esc(labels.fill) + '</button></div>'
+                ).join("");
+                box.querySelectorAll("button").forEach(btn =>
+                    btn.addEventListener("click", () => fill(results[Number(btn.dataset.i)])));
+                box.hidden = false;
+            }
+            phone.addEventListener("input", () => {
+                clearTimeout(timer);
+                timer = setTimeout(() => {
+                    const digits = phone.value.replace(/\D/g, "");
+                    if (digits.length < 4) { box.hidden = true; return; }
+                    if (digits === lastQuery) return;
+                    lastQuery = digits;
+                    fetch(url + "?phone=" + encodeURIComponent(phone.value), { headers: { "X-Requested-With": "fetch" } })
+                        .then(r => r.ok ? r.json() : { results: [] })
+                        .then(data => render(data.results || []))
+                        .catch(() => { box.hidden = true; });
+                }, 300);
+            });
         })();
     </script>
 </body>

@@ -1,6 +1,7 @@
 
 from django import forms
-from django.contrib import admin
+from django.contrib import admin, messages
+from django.db import transaction
 from django.http import JsonResponse
 from django.urls import path, reverse
 from .models import (
@@ -9,6 +10,7 @@ from .models import (
     Booking,
     BookingSourceOption,
     DietaryOption,
+    Guest,
     Payment,
     RatePlan,
     RateRule,
@@ -221,6 +223,7 @@ class BookingAdmin(admin.ModelAdmin):
     )
 
     date_hierarchy = "check_in"
+    readonly_fields = ("guest",)
 
     def get_urls(self):
         urls = super().get_urls()
@@ -263,6 +266,41 @@ class BookingAdmin(admin.ModelAdmin):
     def save_related(self, request, form, formsets, change):
         # BookingForm's M2M value is committed under the same room lock in save_model.
         super().save_related(request, form, formsets, change)
+
+
+@admin.register(Guest)
+class GuestAdmin(admin.ModelAdmin):
+    list_display = ("name", "phone", "booking_count", "created_at")
+    search_fields = ("name", "phone", "notes")
+    actions = ("merge_guests",)
+
+    @admin.display(description="Броней")
+    def booking_count(self, obj):
+        return obj.bookings.count()
+
+    @admin.action(description="Объединить выбранных гостей в одного")
+    def merge_guests(self, request, queryset):
+        guests = sorted(queryset, key=lambda g: (-g.bookings.count(), g.pk))
+        if len(guests) < 2:
+            self.message_user(request, "Выберите хотя бы двух гостей.", messages.WARNING)
+            return
+        main, others = guests[0], guests[1:]
+        with transaction.atomic():
+            notes = [main.notes] if main.notes else []
+            for other in others:
+                Booking.objects.filter(guest=other).update(guest=main)
+                if other.notes:
+                    notes.append(other.notes)
+                if not main.name and other.name:
+                    main.name = other.name
+                other.delete()
+            main.notes = "\n".join(notes)
+            main.save()
+        self.message_user(
+            request,
+            f"Объединено в «{main}». Брони с других номеров остались привязаны к этому гостю.",
+            messages.SUCCESS,
+        )
 
 
 @admin.register(AuditLog)

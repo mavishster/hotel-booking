@@ -4,6 +4,7 @@ from django.urls import include, path
 from django.views.generic import RedirectView
 
 from hotel.export import export_excel
+from hotel.views_guests import guest_detail, guest_list, guest_lookup, guest_update
 from hotel.views_ops import booking_calendar, day_sheet, money_page
 from hotel.views import (
     StaffLoginView,
@@ -33,6 +34,10 @@ urlpatterns = [
     path("calendar/", booking_calendar, name="calendar"),
     path("day/", day_sheet, name="day_sheet"),
     path("money/", money_page, name="money"),
+    path("guests/", guest_list, name="guest_list"),
+    path("guests/lookup/", guest_lookup, name="guest_lookup"),
+    path("guests/<int:guest_id>/", guest_detail, name="guest_detail"),
+    path("guests/<int:guest_id>/save/", guest_update, name="guest_update"),
     path(
         "",
         RedirectView.as_view(

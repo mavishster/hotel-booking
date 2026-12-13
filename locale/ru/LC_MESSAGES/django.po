@@ -1416,5 +1416,101 @@ msgstr "Получено оплат (минус возвраты)"
 msgid "Excel"
 msgstr "Excel"
 
+msgid "Guest base"
+msgstr "Гости"
+
+msgid "Guests grouped by phone number"
+msgstr "Гости, собранные по номеру телефона"
+
+msgid ""
+"Bookings with the same phone number belong to one guest, however the number "
+"was typed."
+msgstr ""
+"Брони с одним номером телефона относятся к одному гостю, как бы номер ни "
+"записали."
+
+msgid "Name or phone, e.g. 0507 123 456"
+msgstr "Имя или телефон, напр. 0507 123 456"
+
+msgid "Search"
+msgstr "Найти"
+
+msgid "Stays"
+msgstr "Визитов"
+
+msgid "stays"
+msgstr "визитов"
+
+msgid "Last stay"
+msgstr "Последний визит"
+
+msgid "Spent"
+msgstr "Потратил"
+
+msgid "Notes"
+msgstr "Заметки"
+
+msgid "Nobody found."
+msgstr "Никого не нашли."
+
+msgid ""
+"No guests yet. They appear automatically when a booking has a phone number."
+msgstr ""
+"Гостей пока нет. Они появляются автоматически, когда в брони указан телефон."
+
+msgid "Guest card"
+msgstr "Карточка гостя"
+
+msgid "All guests"
+msgstr "Все гости"
+
+msgid "New booking for this guest"
+msgstr "Новая бронь для гостя"
+
+msgid "Owes"
+msgstr "Долг"
+
+msgid "Contacts and notes"
+msgstr "Контакты и заметки"
+
+msgid "Call"
+msgstr "Позвонить"
+
+msgid "Name"
+msgstr "Имя"
+
+msgid "e.g. likes Burnhouse 2, does not eat lamb, comes with a dog"
+msgstr "напр. любит Burnhouse 2, не ест баранину, приезжает с собакой"
+
+msgid "Save"
+msgstr "Сохранить"
+
+msgid "Booking history"
+msgstr "История броней"
+
+msgid "Guest saved."
+msgstr "Гость сохранён."
+
+msgid "Guest found"
+msgstr "Найден гость"
+
+msgid "last"
+msgstr "последний"
+
+msgid "spent"
+msgstr "потратил"
+
+msgid "guest card"
+msgstr "карточка гостя"
+
+msgid "Fill in"
+msgstr "Подставить"
+
+msgid "Replace the name with"
+msgstr "Заменить имя на"
+
+msgid "bookings"
+msgstr "брони"
+
 #~ msgid "Entire glamping unit"
 #~ msgstr "Комната целиком"

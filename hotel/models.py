@@ -306,6 +306,29 @@ class RateRule(models.Model):
         return f"{self.name}: {self.price}"
 
 
+class Guest(models.Model):
+    """Гость: брони с одним телефоном собираются в одну карточку."""
+
+    phone = models.CharField("Телефон", max_length=20, unique=True)
+    name = models.CharField("Имя", max_length=150, blank=True)
+    notes = models.TextField("Заметки", blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name", "phone"]
+        verbose_name = "Гость"
+        verbose_name_plural = "Гости"
+
+    def __str__(self):
+        from .phones import format_phone
+        return f"{self.name or '—'} ({format_phone(self.phone)})"
+
+    @property
+    def phone_display(self):
+        from .phones import format_phone
+        return format_phone(self.phone)
+
+
 class Booking(models.Model):
     class BookingMode(models.TextChoices):
         BED = "BED", _("Individual beds")
@@ -369,6 +392,14 @@ class Booking(models.Model):
         null=True,
     )
     guest_email = models.EmailField(blank=True)
+    guest = models.ForeignKey(
+        Guest,
+        verbose_name="Гость",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="bookings",
+    )
 
     booking_reference = models.CharField(
         max_length=30,
@@ -460,6 +491,17 @@ class Booking(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
     cancelled_at = models.DateTimeField(null=True, blank=True)
     cancellation_reason = models.TextField(blank=True)
+
+    @classmethod
+    def from_db(cls, db, field_names, values):
+        instance = super().from_db(db, field_names, values)
+        instance._loaded_phone = instance.__dict__.get("guest_phone")
+        return instance
+
+    def save(self, *args, **kwargs):
+        link_guest(self)
+        super().save(*args, **kwargs)
+        self._loaded_phone = self.guest_phone
 
     def clean(self):
         from django.core.exceptions import ValidationError
@@ -693,3 +735,25 @@ class AuditLog(models.Model):
 
     def __str__(self):
         return f"{self.created_at:%d.%m.%Y %H:%M} {self.username}: {self.get_action_display()}"
+
+
+def link_guest(booking):
+    """Привязывает бронь к гостю по нормализованному телефону."""
+    from .phones import normalize_phone, phone_looks_valid
+
+    phone = normalize_phone(booking.guest_phone)
+    if not phone or not phone_looks_valid(phone):  # «5555» и т.п. не превращаем в гостя
+        booking.guest = None
+        return
+    unchanged = normalize_phone(getattr(booking, "_loaded_phone", None)) == phone
+    if booking.guest_id and (booking.guest.phone == phone or unchanged):
+        # тот же номер, или гостя объединили вручную — не трогаем привязку
+        guest = booking.guest
+    else:
+        guest, _created = Guest.objects.get_or_create(
+            phone=phone, defaults={"name": booking.guest_name or ""}
+        )
+        booking.guest = guest
+    if not guest.name and booking.guest_name:
+        guest.name = booking.guest_name
+        guest.save(update_fields=["name"])

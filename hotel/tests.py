@@ -15,7 +15,7 @@ from .services import find_booking_conflicts
 from decimal import Decimal
 from .services import calculate_children_surcharge
 
-from .models import Booking, Bed, Payment, RatePlan, RateRule, Room, RoomType
+from .models import Booking, Bed, Guest, Payment, RatePlan, RateRule, Room, RoomType
 from .services import (
     calculate_booking_total,
     calculate_children_surcharge,
@@ -1629,3 +1629,86 @@ class ExcelExportTests(TestCase):
     def test_requires_login(self):
         response = self.client.get(reverse("export_excel"))
         self.assertEqual(response.status_code, 302)
+
+
+class PhoneAndGuestTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("g", password="pass-12345", is_staff=True, is_superuser=True)
+        self.client.force_login(self.user)
+        room_type = RoomType.objects.create(name="Barnhouse", capacity=4)
+        self.room = Room.objects.create(room_type=room_type, number="B1")
+
+    def book(self, phone, name="Асель", **extra):
+        data = dict(room=self.room, booking_mode="ROOM", check_in=date(2026, 12, 10),
+                    check_out=date(2026, 12, 12), adults_count=2, total_price=Decimal("5000"),
+                    status=Booking.Status.CONFIRMED, guest_phone=phone, guest_name=name)
+        data.update(extra)
+        return Booking.objects.create(**data)
+
+    def test_normalize_variants(self):
+        from hotel.phones import format_phone, normalize_phone
+        for raw in ["+996 507 12-34-56", "996507123456", "0507 123 456", "507123456", "(0507) 12 34 56", "00996507123456"]:
+            self.assertEqual(normalize_phone(raw), "+996507123456", raw)
+        self.assertEqual(normalize_phone("8 701 123 45 67"), "+77011234567")
+        self.assertEqual(normalize_phone("+7 701 123 45 67"), "+77011234567")
+        self.assertEqual(normalize_phone(""), "")
+        self.assertEqual(format_phone("+996507123456"), "+996 507 123 456")
+
+    def test_bookings_with_different_formats_share_guest(self):
+        first = self.book("0507 123 456")
+        second = self.book("+996507123456", check_in=date(2027, 1, 5), check_out=date(2027, 1, 6))
+        self.assertIsNotNone(first.guest)
+        self.assertEqual(first.guest_id, second.guest_id)
+        self.assertEqual(Guest.objects.count(), 1)
+        self.assertEqual(first.guest.phone, "+996507123456")
+        self.assertEqual(first.guest.name, "Асель")
+        no_phone = self.book("")
+        self.assertIsNone(no_phone.guest)
+        self.assertIsNone(self.book("5555").guest)
+
+    def test_lookup_by_full_and_partial_number(self):
+        self.book("0507 123 456", total_price=Decimal("7000"))
+        self.book("0555 000 111", name="Другой")
+        for query in ["507123456", "+996 507 123 456", "3456"]:
+            data = self.client.get(reverse("guest_lookup"), {"phone": query}).json()
+            self.assertEqual([r["name"] for r in data["results"]], ["Асель"], query)
+            self.assertEqual(data["results"][0]["visits"], 1)
+            self.assertEqual(data["results"][0]["spent"], "7000")
+        self.assertEqual(self.client.get(reverse("guest_lookup"), {"phone": "12"}).json()["results"], [])
+
+    def test_guest_pages_and_update(self):
+        booking = self.book("0507123456")
+        guest = booking.guest
+        self.assertContains(self.client.get(reverse("guest_list"), {"q": "0507 12"}), "Асель")
+        response = self.client.get(reverse("guest_detail", args=[guest.pk]))
+        self.assertContains(response, "+996 507 123 456")
+        self.client.post(reverse("guest_update", args=[guest.pk]), {"name": "Асель Т.", "notes": "не ест баранину"})
+        guest.refresh_from_db()
+        self.assertEqual(guest.notes, "не ест баранину")
+        data = self.client.get(reverse("guest_lookup"), {"phone": "0507123456"}).json()
+        self.assertEqual(data["results"][0]["notes"], "не ест баранину")
+
+    def test_admin_merge_keeps_link_after_resave(self):
+        a = self.book("0507123456")
+        b = self.book("0700999888", name="Асель", check_in=date(2027, 2, 1), check_out=date(2027, 2, 2))
+        self.client.post(reverse("admin:hotel_guest_changelist"), {
+            "action": "merge_guests", "_selected_action": [a.guest_id, b.guest_id],
+        })
+        self.assertEqual(Guest.objects.count(), 1)
+        b.refresh_from_db()
+        b.adults_count = 3
+        b.save()
+        b.refresh_from_db()
+        self.assertEqual(b.guest_id, Guest.objects.get().pk)
+        self.assertEqual(Guest.objects.count(), 1)
+
+    def test_data_migration_function(self):
+        import importlib
+        from django.apps import apps as global_apps
+        module = importlib.import_module("hotel.migrations.0028_link_existing_guests")
+        booking = self.book("0507123456")
+        Booking.objects.filter(pk=booking.pk).update(guest=None)
+        Guest.objects.all().delete()
+        module.link(global_apps, None)
+        booking.refresh_from_db()
+        self.assertEqual(booking.guest.phone, "+996507123456")
